@@ -3,7 +3,7 @@ window.PORTFOLIO_CONTENT = {
   "version": 1,
   "updatedAt": "2026-11-25T08:23:59.969Z",
   "settings": {
-    "siteUrl": "https://portfolio-willy-self.vercel.app/",
+    "siteUrl": "https://willyhutagalung99.vercel.app/",
     "metaTitle": "Willy Hutagalung – Portfolio",
     "metaDescription": {
       "en": "Portfolio Theofilus Willy Marojahan Hgl – Information Systems student, UI/UX designer, web developer, and leader with experience in digital banking, data analytics, and project management.",
@@ -101,8 +101,8 @@ window.PORTFOLIO_CONTENT = {
     {
       "id": "site",
       "label": "Live Site",
-      "value": "portfolio-willy-self.vercel.app",
-      "url": "https://portfolio-willy-self.vercel.app/",
+      "value": "willyhutagalung99.vercel.app",
+      "url": "https://willyhutagalung99.vercel.app/",
       "icon": "globe",
       "color": "green",
       "showInHero": false,
@@ -1663,7 +1663,7 @@ window.PORTFOLIO_CONTENT = {
           }
         ],
         "github": "https://github.com/twmh99",
-        "live": "https://portfolio-willy-self.vercel.app/",
+        "live": "https://willyhutagalung99.vercel.app/",
         "detail": {
           "category": {
             "en": "Full-Stack Web · UI/UX Design",

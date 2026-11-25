@@ -168,7 +168,7 @@ grant select, update, delete on public.portfolio_messages to authenticated;
 --   2. Daftarkan email itu sebagai admin:
 --        insert into public.portfolio_admins (email) values ('email-anda@gmail.com');
 --   3. Authentication > URL Configuration:
---        Site URL       : https://portfolio-willy-self.vercel.app
---        Redirect URLs  : https://portfolio-willy-self.vercel.app/admin/**
+--        Site URL       : https://willyhutagalung99.vercel.app
+--        Redirect URLs  : https://willyhutagalung99.vercel.app/admin/**
 --      (dipakai link "Lupa kata sandi" di email)
 -- =============================================================
