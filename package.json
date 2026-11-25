@@ -1,0 +1,9 @@
+{
+  "name": "portfolio-willy",
+  "private": true,
+  "type": "module",
+  "description": "Static portfolio + Vercel functions (api/) for contact messages and email replies",
+  "dependencies": {
+    "nodemailer": "^10.6.0"
+  }
+}
