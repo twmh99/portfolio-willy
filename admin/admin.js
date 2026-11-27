@@ -13,6 +13,8 @@
   const LOCAL_KEY = 'portfolio-admin-local';
   const IMG_CACHE_KEY = 'portfolio-admin-images';
   const BUCKET = 'portfolio-media';
+  const EMBED = !!window.PORTFOLIO_ADMIN_EMBED; // true when loaded by the public site for inline editing
+  const ASSET_BASE = EMBED ? '' : '../';
 
   const S = { mode: null, user: null, published: null, draft: null, remoteVersion: null, page: 'dashboard', publishing: false, unread: 0 };
 
@@ -72,7 +74,7 @@
       h('div', { class: 'modal-head' }, h('h2', null, title), h('button', { class: 'icon-btn', 'aria-label': 'Tutup', onclick: close }, icon('x', 18))),
       h('div', { class: 'modal-body' }, body),
       actions ? h('div', { class: 'modal-foot' }, actions(close)) : null);
-    const ov = h('div', { class: 'modal-ov', onmousedown: (e) => { if (e.target === ov) close(); } }, box);
+    const ov = h('div', { class: 'modal-ov pa', onmousedown: (e) => { if (e.target === ov) close(); } }, box);
     document.body.append(ov);
     document.addEventListener('keydown', onKey);
     setTimeout(() => { const f = box.querySelector('.modal-body input, .modal-body textarea, .modal-body select, .modal-foot .btn'); if (f) f.focus(); }, 30);
@@ -142,6 +144,10 @@
       if (!c.sections.some((s) => s.type === type)) c.sections.push({ id: defaults[type], type, visible: true, nav: { en: type, id: type } });
     });
     c.sections.forEach((s) => { if (s.type === 'custom') { s.items = s.items || []; s.body = s.body || []; s.layout = s.layout || 'cards'; } });
+    const ensureIds = (arr, from) => { const taken = []; arr.forEach((it) => { if (!it.id || taken.includes(it.id)) it.id = uniqueId(from(it) || 'item', taken); taken.push(it.id); }); };
+    ensureIds(c.socials, (x) => x.label); ensureIds(c.stats, (x) => tx(x.label)); ensureIds(c.about.cards, (x) => tx(x.title));
+    ensureIds(c.experience.items, (x) => tx(x.role)); ensureIds(c.projects.items, (x) => tx(x.title)); ensureIds(c.certifications.items, (x) => tx(x.title));
+    ensureIds(c.skills.groups, (x) => tx(x.title)); c.sections.filter((x) => x.type === 'custom').forEach((x) => ensureIds(x.items, (i) => tx(i.title)));
     return c;
   }
 
@@ -181,7 +187,7 @@
     const c = imgCache();
     if (c[p]) return c[p];
     if (/^(data:|https?:|\/)/.test(p)) return p;
-    return '../' + p;
+    return ASSET_BASE + p;
   }
 
   // ------------------------------------------------------------
@@ -225,13 +231,21 @@
   function readAsDataURL(file) {
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
   }
-  async function compressImage(file, maxW) {
+  async function compressImage(file, maxW, format) {
     if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) return null;
     const url = URL.createObjectURL(file);
     try {
       const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      const scale = Math.min(1, (maxW || 1600) / im.naturalWidth);
       const cv = document.createElement('canvas');
+      if (format === 'icon') {
+        // square, centred crop for favicons (PNG keeps transparency and works in every browser)
+        const side = Math.min(im.naturalWidth, im.naturalHeight), out = Math.min(maxW || 512, side);
+        cv.width = cv.height = out;
+        cv.getContext('2d').drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+        const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+        return { blob, ext: 'png' };
+      }
+      const scale = Math.min(1, (maxW || 1600) / im.naturalWidth);
       cv.width = Math.round(im.naturalWidth * scale);
       cv.height = Math.round(im.naturalHeight * scale);
       cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
@@ -241,10 +255,10 @@
     } finally { URL.revokeObjectURL(url); }
   }
   /** Returns the URL to store in the content (public Storage URL, or a data URL in local mode). */
-  async function uploadFile(file, { image, maxW } = {}) {
+  async function uploadFile(file, { image, maxW, format } = {}) {
     if (file.size > 15 * 1024 * 1024) throw new Error('File terlalu besar (maks 15 MB).');
     let blob = file, ext = (file.name.split('.').pop() || 'bin').toLowerCase();
-    if (image) { const c = await compressImage(file, maxW); if (c) { blob = c.blob; ext = c.ext; } }
+    if (image) { const c = await compressImage(file, maxW, format); if (c) { blob = c.blob; ext = c.ext; } }
     if (S.mode !== 'db') return readAsDataURL(blob);
     const d = new Date();
     const path = `${d.getFullYear()}/${slug(file.name.replace(/\.[^.]+$/, '')).slice(0, 30)}-${d.getTime().toString(36)}.${ext}`;
@@ -276,7 +290,7 @@
   let fieldSeq = 0;
   function field(f, obj) {
     const id = 'f' + (++fieldSeq);
-    const wrap = h('div', { class: 'field' + (f.wide || ['i18nArea', 'i18nList', 'tags', 'list', 'strings', 'typewriter', 'group', 'checkboxes', 'image', 'textarea'].includes(f.type) ? ' wide' : '') });
+    const wrap = h('div', { class: 'field' + (f.wide || ['i18n', 'i18nArea', 'i18nList', 'tags', 'list', 'strings', 'typewriter', 'group', 'checkboxes', 'image', 'textarea'].includes(f.type) ? ' wide' : '') });
     const label = f.label ? h('label', { class: 'f-label', for: id }, f.label, f.required ? h('span', { class: 'req' }, ' *') : null) : null;
     const help = f.help ? h('p', { class: 'f-help' }, f.help) : null;
     const set = (v) => { obj[f.key] = v; changed(); if (f.onChange) f.onChange(v, obj); };
@@ -349,7 +363,7 @@
         const pathIn = h('input', { id, type: 'text', value: val && !String(val).startsWith('data:') ? val : (val ? '(gambar lokal)' : ''), placeholder: 'contoh: project-1.jpg', oninput: (e) => { set(e.target.value); showPrev(e.target.value); } });
         control = h('div', { class: 'img-field' }, preview, h('div', { class: 'img-ctl' }, pathIn,
           h('div', { class: 'inline' },
-            uploadButton({ accept: 'image/*', image: true, maxW: f.maxW }, (p) => { pathIn.value = p.startsWith('data:') ? '(gambar lokal)' : p; set(p); showPrev(p); }),
+            uploadButton({ accept: f.accept || 'image/*', image: true, maxW: f.maxW, format: f.format }, (p) => { pathIn.value = p.startsWith('data:') ? '(gambar lokal)' : p; set(p); showPrev(p); }),
             h('button', { type: 'button', class: 'btn sm', onclick: () => { pathIn.value = ''; set(''); showPrev(''); } }, 'Hapus gambar'))));
         break;
       }
@@ -431,7 +445,7 @@
     return wrap;
   }
 
-  function uploadButton({ accept, image, maxW }, onDone) {
+  function uploadButton({ accept, image, maxW, format }, onDone) {
     const input = h('input', { type: 'file', accept, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
     const btn = h('button', { type: 'button', class: 'btn sm', onclick: () => input.click() }, icon('upload', 14), image ? 'Unggah gambar' : 'Unggah file');
     input.addEventListener('change', async () => {
@@ -442,7 +456,7 @@
       const old = btn.lastChild.textContent;
       btn.lastChild.textContent = 'Mengunggah…';
       try {
-        const p = await uploadFile(file, { image, maxW });
+        const p = await uploadFile(file, { image, maxW, format });
         onDone(p);
         toast(S.mode === 'db' ? 'File diunggah.' : 'Gambar disimpan di draft (mode lokal).', 'ok');
       } catch (e) {
@@ -468,6 +482,13 @@
   }
 
   function formGrid(fields, obj) { return h('div', { class: 'form-grid' }, fields.map((f) => field(f, obj))); }
+
+  // textareas grow with their content (no hidden text behind a scrollbar)
+  const autosize = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 480) + 'px'; };
+  document.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA' && e.target.closest('.form-grid, .rows, .i18n')) autosize(e.target); });
+  new MutationObserver((muts) => muts.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType === 1) n.querySelectorAll && n.querySelectorAll('.form-grid textarea, .rows textarea, .i18n textarea').forEach((ta) => requestAnimationFrame(() => autosize(ta)));
+  }))).observe(document.body, { childList: true, subtree: true });
 
   // ------------------------------------------------------------
   // COLLECTION (list + modal editor) – the CRUD workhorse
@@ -515,36 +536,7 @@
     };
     const add = () => openEditor(null);
     const edit = (i) => openEditor(i);
-    function openEditor(index) {
-      const a = opts.arr();
-      const isNew = index == null;
-      const work = isNew ? (opts.make ? opts.make(a) : { visible: true }) : clone(a[index]);
-      const errBox = h('p', { class: 'form-error', role: 'alert' });
-      // fields mutate `work`; changed() would save the draft early, so suppress while editing
-      const body = h('div', null, h('div', { class: 'form-grid' }, opts.schema.map((f) => field(f, work))), errBox);
-      modal({
-        title: (isNew ? 'Tambah ' : 'Edit ') + (opts.noun || 'item'),
-        wide: true,
-        body,
-        actions: (close) => [
-          h('button', { class: 'btn', onclick: close }, 'Batal'),
-          h('button', { class: 'btn primary', onclick: () => {
-            const missing = opts.schema.filter((f) => f.required && !(f.type.startsWith('i18n') ? (tx(work[f.key], 'en') || tx(work[f.key], 'id')) : String(work[f.key] || '').trim())).map((f) => f.label);
-            if (missing.length) { errBox.textContent = 'Wajib diisi: ' + missing.join(', '); return; }
-            if (opts.validate) { const msg = opts.validate(work, index); if (msg) { errBox.textContent = msg; return; } }
-            if ('id' in work || opts.idFrom) {
-              const others = a.filter((_, j) => j !== index).map((x) => x.id);
-              if (!work.id) work.id = uniqueId(opts.idFrom ? opts.idFrom(work) : 'item', others);
-              else if (others.includes(work.id)) work.id = uniqueId(work.id, others);
-            }
-            if (isNew) a.push(work); else a[index] = work;
-            if (opts.onSave) opts.onSave(work, isNew);
-            changed(); close(); draw();
-            toast(isNew ? 'Ditambahkan ke draft.' : 'Perubahan disimpan ke draft.', 'ok');
-          } }, icon('save', 15), 'Simpan'),
-        ],
-      });
-    }
+    const openEditor = (index) => openItemEditor({ ...opts, index, onDone: draw });
     draw();
     return box;
   }
@@ -667,6 +659,264 @@
   ];
 
   // ------------------------------------------------------------
+  // SHARED DEFINITIONS (used by the admin panel AND inline editing on the site)
+  // ------------------------------------------------------------
+  const RESERVED_IDS = ['admin', 'main', 'app', 'footer'];
+  const sectionById = (c, id) => c.sections.find((s) => s.id === id);
+  const STAT_SCHEMA = [
+    { key: 'value', type: 'text', label: 'Angka', required: true, placeholder: '10 atau 3.72' },
+    { key: 'suffix', type: 'text', label: 'Akhiran', placeholder: '+' },
+    { key: 'label', type: 'i18n', label: 'Keterangan', required: true },
+    visibleField,
+  ];
+  const e2 = () => ({ en: '', id: '' });
+
+  /** CRUD collections. `key` may carry an argument, e.g. "custom:prestasi". */
+  const COLLECTIONS = {
+    socials: {
+      title: 'Media sosial & link', noun: 'link', schema: SCHEMA.social, arr: (c) => c.socials,
+      summary: (s) => ({ title: s.label, sub: s.url, icon: s.icon, color: s.color }),
+      make: () => ({ visible: true, label: '', url: '', value: '', icon: 'link', color: 'blue', showInHero: true, showInFooter: true, showInContact: true }),
+      idFrom: (s) => s.label,
+    },
+    stats: {
+      title: 'Statistik', noun: 'statistik', desc: 'Angka yang beranimasi di bawah tombol.', schema: STAT_SCHEMA, arr: (c) => c.stats,
+      summary: (s) => ({ title: `${s.value}${s.suffix || ''} — ${txId(s.label)}`, icon: 'chart' }),
+      make: () => ({ visible: true, value: '', suffix: '+', label: e2() }),
+      idFrom: (s) => tx(s.label),
+    },
+    aboutCards: {
+      title: 'Kartu keahlian', noun: 'kartu', schema: SCHEMA.aboutCard, arr: (c) => c.about.cards,
+      summary: (c) => ({ title: txId(c.title), sub: txId(c.desc), icon: c.icon, color: c.color }),
+      make: () => ({ visible: true, icon: 'star', color: 'blue', title: e2(), desc: e2() }),
+      idFrom: (c) => tx(c.title),
+    },
+    experience: {
+      title: 'Daftar pengalaman', noun: 'pengalaman', schema: SCHEMA.experience, arr: (c) => c.experience.items,
+      summary: (e, c) => { const t = c.experience.tabs.find((x) => x.key === e.tab); return { title: txId(e.role), sub: [t ? txId(t.label) : '(tab tidak ada!)', e.org, e.period].filter(Boolean).join(' · '), icon: e.icon, color: e.color }; },
+      make: (a, c) => ({ visible: true, tab: (c.experience.tabs[0] || {}).key, icon: '⭐', color: 'blue', role: e2(), org: '', location: e2(), period: '', bullets: [], tags: [], detail: { org: '', desc: e2(), responsibilities: [], learning: e2(), tags: [] } }),
+      idFrom: (e) => tx(e.role),
+      validate: (e, i, c) => (c.experience.tabs.some((t) => t.key === e.tab) ? '' : 'Pilih tab kategori (buat tab dulu jika belum ada).'),
+    },
+    projects: {
+      title: 'Daftar proyek', noun: 'proyek', schema: SCHEMA.project, arr: (c) => c.projects.items,
+      summary: (p) => ({ title: txId(p.title), sub: [txId(p.badge), p.year].filter(Boolean).join(' · '), img: p.image, icon: p.icon }),
+      make: () => ({ visible: true, featured: false, title: e2(), desc: e2(), badge: e2(), badgeColor: 'blue', year: String(new Date().getFullYear()), image: '', icon: 'monitor', categories: [], tags: [], github: '', live: '', detail: { category: e2(), desc: e2(), challenges: [], outcome: e2(), tech: [] } }),
+      idFrom: (p) => tx(p.title),
+    },
+    certifications: {
+      title: 'Daftar sertifikasi', noun: 'sertifikasi', schema: SCHEMA.cert, arr: (c) => c.certifications.items,
+      summary: (c) => ({ title: txId(c.title), sub: [c.issuer, c.year].filter(Boolean).join(' · '), img: c.image, icon: c.icon }),
+      make: () => ({ visible: true, title: e2(), issuer: '', year: String(new Date().getFullYear()), desc: e2(), icon: 'award', color1: '#667eea', color2: '#764ba2', image: '', url: '', tags: [] }),
+      idFrom: (c) => tx(c.title),
+    },
+    skills: {
+      title: 'Kelompok keahlian', noun: 'kelompok', schema: SCHEMA.skillGroup, arr: (c) => c.skills.groups,
+      summary: (g) => ({ title: txId(g.title), sub: (g.items || []).map(txId).join(', '), icon: g.icon, color: g.color }),
+      make: () => ({ visible: true, title: e2(), icon: 'zap', color: 'blue', items: [] }),
+      idFrom: (g) => tx(g.title),
+    },
+    custom: {
+      title: 'Item', noun: 'item', schema: SCHEMA.customItem, arr: (c, id) => (sectionById(c, id) || { items: [] }).items,
+      summary: (i) => ({ title: txId(i.title), sub: [txId(i.subtitle), i.date].filter(Boolean).join(' · '), img: i.image, icon: i.icon || 'file', color: i.color }),
+      make: () => ({ visible: true, title: e2(), subtitle: e2(), date: '', desc: e2(), image: '', icon: 'star', color: 'blue', tags: [], link: '', linkLabel: e2() }),
+      idFrom: (i) => tx(i.title),
+    },
+  };
+  /** Collection options bound to a content object, ready for collection() / openItemEditor(). */
+  function collSpec(key, c) {
+    const [k, arg] = key.split(':');
+    const d = COLLECTIONS[k];
+    if (!d) throw new Error('Unknown collection ' + key);
+    return {
+      key, title: d.title, desc: d.desc, noun: d.noun, schema: d.schema, idFrom: d.idFrom,
+      arr: () => d.arr(c, arg),
+      summary: (it) => d.summary(it, c),
+      make: d.make ? (a) => d.make(a, c) : null,
+      validate: d.validate ? (w, i) => d.validate(w, i, c) : null,
+    };
+  }
+
+  /** Singleton forms: `get(content)` returns the object the fields edit. */
+  const FORMS = {
+    heroText: {
+      title: 'Teks utama Beranda', get: (c) => c.hero, fields: [
+        { key: 'available', type: 'bool', label: 'Tampilkan lencana status', defaultOn: true, switchLabel: 'Tampil' },
+        { key: 'badge', type: 'i18n', label: 'Teks lencana', placeholder: 'Available for Opportunities' },
+        { key: 'title1', type: 'i18n', label: 'Judul baris 1' },
+        { key: 'title2', type: 'i18n', label: 'Judul baris 2 (gradasi)' },
+        { key: 'typewriter', type: 'typewriter', label: 'Kata berganti (efek mengetik)', help: 'Kata-kata yang bergantian di baris 3.' },
+        { key: 'subtitle', type: 'i18nArea', label: 'Deskripsi', help: 'Gunakan **teks** untuk huruf tebal.' },
+        { key: 'chips', type: 'i18nList', label: 'Chip keahlian', addLabel: 'Tambah chip' },
+        { key: 'scrollHint', type: 'i18n', label: 'Teks petunjuk gulir' },
+      ],
+    },
+    heroButtons: {
+      title: 'Tombol Beranda', get: (c) => c.hero, fields: [
+        { key: 'ctaPrimary', type: 'group', legend: 'Tombol utama', fields: [{ key: 'label', type: 'i18n', label: 'Teks' }, { key: 'href', type: 'text', label: 'Tujuan', placeholder: '#projects atau https://…' }] },
+        { key: 'ctaSecondary', type: 'group', legend: 'Tombol kedua', fields: [{ key: 'label', type: 'i18n', label: 'Teks' }, { key: 'href', type: 'text', label: 'Tujuan', placeholder: '#contact' }] },
+      ],
+    },
+    profileIdentity: {
+      title: 'Identitas', get: (c) => c.profile, fields: [
+        { key: 'fullName', type: 'text', label: 'Nama lengkap', required: true },
+        { key: 'displayName', type: 'text', label: 'Nama tampilan (navbar)' },
+        { key: 'initial', type: 'text', label: 'Inisial (layar pemuatan)', placeholder: 'W' },
+        { key: 'role', type: 'i18n', label: 'Peran singkat', placeholder: 'Student · Designer · Developer' },
+        { key: 'photo', type: 'image', label: 'Foto profil', maxW: 800 },
+      ],
+    },
+    profileContact: {
+      title: 'Kontak', get: (c) => c.profile, fields: [
+        { key: 'email', type: 'email', label: 'Email' },
+        { key: 'phone', type: 'text', label: 'Telepon (tampilan)', placeholder: '0823…' },
+        { key: 'whatsapp', type: 'text', label: 'Nomor WhatsApp (format internasional)', placeholder: '62823…', help: 'Tanpa + dan spasi. Dipakai untuk tombol telepon dan formulir kontak.' },
+        { key: 'location', type: 'text', label: 'Lokasi' },
+      ],
+    },
+    profileCard: {
+      title: 'Kartu profil', desc: 'Tag dan lencana mengambang di kartu foto Beranda.', get: (c) => c.profile, fields: [
+        { key: 'tags', type: 'tags', label: 'Tag' },
+        { key: 'floatBadges', type: 'list', label: 'Lencana mengambang (maks. 2 tampil)', addLabel: 'Tambah lencana', make: () => ({ text: e2(), icon: 'star' }), fields: [
+          { key: 'text', type: 'i18n', label: 'Teks' }, { key: 'icon', type: 'icon', label: 'Ikon', emoji: false }] },
+      ],
+    },
+    aboutParagraphs: {
+      title: 'Paragraf Tentang', desc: 'Gunakan **teks** untuk huruf tebal.', get: (c) => c.about, fields: [
+        { key: 'paragraphs', type: 'i18nList', label: 'Paragraf', area: true, addLabel: 'Tambah paragraf' },
+      ],
+    },
+    aboutInfo: {
+      title: 'Info singkat', desc: 'Baris info seperti pendidikan, gelar, lokasi. Baris dengan nilai kosong tidak ditampilkan.', get: (c) => c.about, fields: [
+        { key: 'info', type: 'list', label: '', addLabel: 'Tambah info', make: () => ({ label: e2(), value: e2() }), fields: [{ key: 'label', type: 'i18n', label: 'Label' }, { key: 'value', type: 'i18n', label: 'Nilai' }] },
+      ],
+    },
+    expTabs: {
+      title: 'Tab kategori pengalaman', desc: 'Contoh: Kerja, Organisasi. Tab tanpa item otomatis disembunyikan.', get: (c) => c.experience, fields: [
+        { key: 'tabs', type: 'list', label: '', addLabel: 'Tambah tab', make: (arr) => ({ key: uniqueId('tab', arr.map((t) => t.key)), icon: '⭐', label: e2() }), fields: [
+          { key: 'label', type: 'i18n', label: 'Nama tab' },
+          { key: 'icon', type: 'text', label: 'Emoji', placeholder: '💼' },
+          { key: 'key', type: 'text', label: 'Kode (unik)', help: 'Jangan diubah jika sudah dipakai item.' },
+        ] },
+      ],
+    },
+    projFilters: {
+      title: 'Filter proyek', desc: 'Tombol filter di atas daftar proyek. Filter tanpa proyek otomatis disembunyikan.', get: (c) => c.projects, fields: [
+        { key: 'filters', type: 'list', label: '', addLabel: 'Tambah filter', make: (arr) => ({ key: uniqueId('filter', arr.map((f) => f.key)), label: e2() }), fields: [
+          { key: 'label', type: 'i18n', label: 'Nama filter' },
+          { key: 'key', type: 'text', label: 'Kode (unik)', help: 'Jangan diubah jika sudah dipakai proyek.' },
+        ] },
+      ],
+    },
+    contact: {
+      title: 'Formulir kontak', desc: 'Mode "Pesan" menyimpan pesan ke menu Pesan masuk dan mengirim notifikasi email. Mode "WhatsApp" membuka WhatsApp dengan pesan siap kirim.', get: (c) => c.contact, fields: [
+        { key: 'formEnabled', type: 'bool', label: 'Tampilkan formulir', defaultOn: true, switchLabel: 'Tampil' },
+        { key: 'formMode', type: 'select', label: 'Cara kirim', options: [{ value: 'email', label: 'Pesan ke kotak masuk admin + email' }, { value: 'whatsapp', label: 'Buka WhatsApp' }] },
+        { key: 'formTitle', type: 'i18n', label: 'Judul formulir' },
+        { key: 'emailSendLabel', type: 'i18n', label: 'Teks tombol (mode Pesan)' },
+        { key: 'sendLabel', type: 'i18n', label: 'Teks tombol (mode WhatsApp)' },
+        { key: 'showWhatsappLink', type: 'bool', label: 'Link WhatsApp di bawah formulir (mode Pesan)', defaultOn: true, switchLabel: 'Tampil' },
+      ],
+    },
+    seo: {
+      title: 'SEO', get: (c) => c.settings, fields: [
+        { key: 'metaTitle', type: 'text', label: 'Judul halaman', wide: true },
+        { key: 'metaDescription', type: 'i18nArea', label: 'Deskripsi meta', rows: 3 },
+        { key: 'siteUrl', type: 'url', label: 'URL situs', placeholder: 'https://…' },
+        { key: 'ogImage', type: 'image', label: 'Gambar pratinjau link (og:image)', maxW: 1200 },
+        { key: 'favicon', type: 'image', label: 'Favicon (ikon di tab browser)', format: 'icon', maxW: 512, accept: 'image/png,image/jpeg,image/webp,image/svg+xml', help: 'Gambar persegi, minimal 192×192 px. Otomatis dipotong persegi dan disimpan sebagai PNG 512×512. Kosongkan untuk memakai favicon.png bawaan.' },
+      ],
+    },
+    display: {
+      title: 'Tampilan', get: (c) => c.settings, fields: [
+        { key: 'defaultLang', type: 'select', label: 'Bahasa awal', options: [{ value: 'en', label: 'English' }, { value: 'id', label: 'Bahasa Indonesia' }] },
+        { key: 'defaultTheme', type: 'select', label: 'Tema awal', options: [{ value: 'light', label: 'Terang' }, { value: 'dark', label: 'Gelap' }] },
+        { key: 'showPreloader', type: 'bool', label: 'Animasi pemuatan', defaultOn: true, switchLabel: 'Aktif' },
+        { key: 'showCursorGlow', type: 'bool', label: 'Cahaya kursor (desktop)', defaultOn: true, switchLabel: 'Aktif' },
+      ],
+    },
+    footer: {
+      title: 'Footer', get: (c) => c.footer, fields: [
+        { key: 'tagline', type: 'i18n', label: 'Tagline' },
+        { key: 'copyright', type: 'i18n', label: 'Teks hak cipta', help: '{year} otomatis diganti tahun berjalan.' },
+      ],
+    },
+    customBody: {
+      title: 'Paragraf pembuka', desc: 'Opsional. Tampil di atas item. Gunakan **teks** untuk huruf tebal.', get: null, fields: [
+        { key: 'body', type: 'i18nList', label: 'Paragraf', area: true, addLabel: 'Tambah paragraf' },
+      ],
+    },
+  };
+
+  /** Fields for a section's settings (visibility, headings, and layout for custom sections). */
+  function sectionFields(sec, c, onIdChange) {
+    const base = [{ key: 'visible', type: 'bool', label: 'Tampilkan bagian ini', defaultOn: true, switchLabel: 'Tampil' }]
+      .concat(sec.type === 'hero' ? [{ key: 'nav', type: 'i18n', label: 'Teks di menu navigasi' }] : SCHEMA.sectionHeading);
+    if (sec.type !== 'custom') return base;
+    return base.concat([
+      { key: 'id', type: 'text', label: 'Kode anchor (#)', help: 'Dipakai di URL, mis. #prestasi. Huruf kecil dan tanda hubung saja (otomatis dirapikan).', onChange: (v, o) => {
+        o.id = uniqueId(v, c.sections.filter((x) => x !== o && x !== sec).map((x) => x.id).concat(RESERVED_IDS));
+        if (onIdChange) onIdChange(o.id);
+      } },
+      { key: 'layout', type: 'select', label: 'Tata letak item', options: LAYOUTS },
+      { key: 'columns', type: 'select', label: 'Jumlah kolom (kartu/galeri)', options: [{ value: '2', label: '2 kolom' }, { value: '3', label: '3 kolom' }, { value: '4', label: '4 kolom' }] },
+    ]);
+  }
+
+  /** Modal editor for one item of an array (new when index is null). Edits a copy; writes back on Save. */
+  function openItemEditor(opts) {
+    const a = opts.arr();
+    const isNew = opts.index == null;
+    const work = isNew ? Object.assign(opts.make ? opts.make(a) : { visible: true }, opts.preset || {}) : clone(a[opts.index]);
+    const errBox = h('p', { class: 'form-error', role: 'alert' });
+    const body = h('div', null, h('div', { class: 'form-grid' }, opts.schema.map((f) => field(f, work))), errBox);
+    modal({
+      title: (isNew ? 'Tambah ' : 'Edit ') + (opts.noun || 'item'),
+      wide: true,
+      body,
+      actions: (close) => [
+        h('button', { class: 'btn', onclick: close }, 'Batal'),
+        h('button', { class: 'btn primary', onclick: () => {
+          const missing = opts.schema.filter((f) => f.required && !(f.type.startsWith('i18n') ? (tx(work[f.key], 'en') || tx(work[f.key], 'id')) : String(work[f.key] || '').trim())).map((f) => f.label);
+          if (missing.length) { errBox.textContent = 'Wajib diisi: ' + missing.join(', '); return; }
+          if (opts.validate) { const msg = opts.validate(work, opts.index); if (msg) { errBox.textContent = msg; return; } }
+          if ('id' in work || opts.idFrom) {
+            const others = a.filter((_, j) => j !== opts.index).map((x) => x.id);
+            if (!work.id) work.id = uniqueId(opts.idFrom ? opts.idFrom(work) : 'item', others);
+            else if (others.includes(work.id)) work.id = uniqueId(work.id, others);
+          }
+          if (isNew) { if (opts.insertAt != null) a.splice(opts.insertAt, 0, work); else a.push(work); } else a[opts.index] = work;
+          if (opts.onSave) opts.onSave(work, isNew);
+          changed(); close();
+          if (opts.onDone) opts.onDone(work, isNew);
+          toast(isNew ? 'Ditambahkan ke draft.' : 'Perubahan disimpan ke draft.', 'ok');
+        } }, icon('save', 15), 'Simpan'),
+      ],
+    });
+  }
+
+  /** Modal editing a copy of `obj` with `fields`; copies the edited keys back on Save. */
+  function openFormEditor({ title, desc, fields, obj, onDone }) {
+    const work = clone(obj);
+    const errBox = h('p', { class: 'form-error', role: 'alert' });
+    modal({
+      title, wide: true,
+      body: h('div', null, desc ? h('p', { class: 'muted form-desc' }, desc) : null, h('div', { class: 'form-grid' }, fields.map((f) => field(f, work))), errBox),
+      actions: (close) => [
+        h('button', { class: 'btn', onclick: close }, 'Batal'),
+        h('button', { class: 'btn primary', onclick: () => {
+          const missing = fields.filter((f) => f.required && !String(work[f.key] || '').trim()).map((f) => f.label);
+          if (missing.length) { errBox.textContent = 'Wajib diisi: ' + missing.join(', '); return; }
+          fields.forEach((f) => { if (f.key in work) obj[f.key] = work[f.key]; });
+          changed(); close();
+          if (onDone) onDone();
+          toast('Perubahan disimpan ke draft.', 'ok');
+        } }, icon('save', 15), 'Simpan'),
+      ],
+    });
+  }
+
+  // ------------------------------------------------------------
   // PAGES
   // ------------------------------------------------------------
   const BUILTIN_PAGES = {
@@ -687,11 +937,11 @@
     return h('div', { class: 'page-head' }, h('div', null, h('h1', null, title), desc ? h('p', { class: 'muted' }, desc) : null), extra || null);
   }
   function sectionSettingsCard(sec, extraFields) {
-    const fields = [{ key: 'visible', type: 'bool', label: 'Tampilkan bagian ini', defaultOn: true, switchLabel: 'Tampil' }]
-      .concat(sec.type === 'hero' ? [{ key: 'nav', type: 'i18n', label: 'Teks di menu navigasi' }] : SCHEMA.sectionHeading)
-      .concat(extraFields || []);
+    const fields = sectionFields(sec, S.draft).concat(extraFields || []);
     return card('Pengaturan bagian', `Tampil di situs sebagai #${sec.id}. Urutan bagian diatur di menu "Bagian & Menu".`, formGrid(fields, sec));
   }
+
+  const formCard = (k) => { const F = FORMS[k]; return card(F.title, F.desc, formGrid(F.fields, F.get(S.draft))); };
 
   const PAGES = {
     dashboard() {
@@ -736,166 +986,64 @@
     },
 
     profile() {
-      const p = S.draft.profile;
+      const d = S.draft;
       return h('div', null,
         pageHead('Profil & Sosial', 'Nama, foto, kontak, dan link media sosial yang dipakai di seluruh situs.'),
-        card('Identitas', null, formGrid([
-          { key: 'fullName', type: 'text', label: 'Nama lengkap', required: true },
-          { key: 'displayName', type: 'text', label: 'Nama tampilan (navbar)' },
-          { key: 'initial', type: 'text', label: 'Inisial (layar pemuatan)', placeholder: 'W' },
-          { key: 'role', type: 'i18n', label: 'Peran singkat', placeholder: 'Student · Designer · Developer' },
-          { key: 'photo', type: 'image', label: 'Foto profil', maxW: 800 },
-        ], p)),
-        card('Kontak', null, formGrid([
-          { key: 'email', type: 'email', label: 'Email' },
-          { key: 'phone', type: 'text', label: 'Telepon (tampilan)', placeholder: '0823…' },
-          { key: 'whatsapp', type: 'text', label: 'Nomor WhatsApp (format internasional)', placeholder: '62823…', help: 'Tanpa + dan spasi. Dipakai untuk tombol telepon dan formulir kontak.' },
-          { key: 'location', type: 'text', label: 'Lokasi' },
-        ], p)),
-        card('Kartu profil', 'Tag dan lencana mengambang di kartu foto Beranda.', formGrid([
-          { key: 'tags', type: 'tags', label: 'Tag' },
-          { key: 'floatBadges', type: 'list', label: 'Lencana mengambang (maks. 2 tampil)', addLabel: 'Tambah lencana', make: () => ({ text: { en: '', id: '' }, icon: 'star' }), fields: [
-            { key: 'text', type: 'i18n', label: 'Teks' }, { key: 'icon', type: 'icon', label: 'Ikon', emoji: false }] },
-        ], p)),
-        collection({
-          title: 'Media sosial & link', noun: 'link', arr: () => S.draft.socials, schema: SCHEMA.social,
-          summary: (s) => ({ title: s.label, sub: s.url, icon: s.icon, color: s.color }),
-          make: () => ({ visible: true, label: '', url: '', icon: 'link', color: 'blue', showInFooter: true, showInContact: true }),
-          idFrom: (s) => s.label,
-        }));
+        formCard('profileIdentity'), formCard('profileContact'), formCard('profileCard'),
+        collection(collSpec('socials', d)));
     },
 
     hero() {
-      const sec = sectionOf('hero'), hr = S.draft.hero;
       return h('div', null,
         pageHead('Beranda (Hero)', 'Bagian pertama yang dilihat pengunjung.'),
-        sectionSettingsCard(sec),
-        card('Teks utama', null, formGrid([
-          { key: 'available', type: 'bool', label: 'Tampilkan lencana status', defaultOn: true, switchLabel: 'Tampil' },
-          { key: 'badge', type: 'i18n', label: 'Teks lencana', placeholder: 'Available for Opportunities' },
-          { key: 'title1', type: 'i18n', label: 'Judul baris 1' },
-          { key: 'title2', type: 'i18n', label: 'Judul baris 2 (gradasi)' },
-          { key: 'typewriter', type: 'typewriter', label: 'Kata berganti (efek mengetik)', help: 'Kata-kata yang bergantian di baris 3.' },
-          { key: 'subtitle', type: 'i18nArea', label: 'Deskripsi', help: 'Gunakan **teks** untuk huruf tebal.' },
-          { key: 'chips', type: 'i18nList', label: 'Chip keahlian', addLabel: 'Tambah chip' },
-          { key: 'scrollHint', type: 'i18n', label: 'Teks petunjuk gulir' },
-        ], hr)),
-        card('Tombol', null, formGrid([
-          { key: 'ctaPrimary', type: 'group', legend: 'Tombol utama', fields: [{ key: 'label', type: 'i18n', label: 'Teks' }, { key: 'href', type: 'text', label: 'Tujuan', placeholder: '#projects atau https://…' }] },
-          { key: 'ctaSecondary', type: 'group', legend: 'Tombol kedua', fields: [{ key: 'label', type: 'i18n', label: 'Teks' }, { key: 'href', type: 'text', label: 'Tujuan', placeholder: '#contact' }] },
-        ], hr)),
-        collection({
-          title: 'Statistik', noun: 'statistik', desc: 'Angka yang beranimasi di bawah tombol.', arr: () => S.draft.stats,
-          schema: [
-            { key: 'value', type: 'text', label: 'Angka', required: true, placeholder: '10 atau 3.72' },
-            { key: 'suffix', type: 'text', label: 'Akhiran', placeholder: '+' },
-            { key: 'label', type: 'i18n', label: 'Keterangan', required: true },
-            visibleField,
-          ],
-          summary: (s) => ({ title: `${s.value}${s.suffix || ''} — ${txId(s.label)}`, icon: 'chart' }),
-          make: () => ({ visible: true, value: '', suffix: '+', label: { en: '', id: '' } }),
-          idFrom: (s) => tx(s.label),
-        }));
+        sectionSettingsCard(sectionOf('hero')),
+        formCard('heroText'), formCard('heroButtons'),
+        collection(collSpec('stats', S.draft)));
     },
 
     about() {
-      const sec = sectionOf('about'), a = S.draft.about;
       return h('div', null,
         pageHead('Tentang', 'Cerita singkat, info pribadi, dan kartu keahlian.'),
-        sectionSettingsCard(sec),
-        card('Paragraf', 'Gunakan **teks** untuk huruf tebal.', formGrid([{ key: 'paragraphs', type: 'i18nList', label: 'Paragraf', area: true, addLabel: 'Tambah paragraf' }], a)),
-        card('Info singkat', 'Baris info seperti pendidikan, gelar, lokasi. Baris dengan nilai kosong tidak ditampilkan.', formGrid([
-          { key: 'info', type: 'list', label: '', addLabel: 'Tambah info', make: () => ({ label: { en: '', id: '' }, value: { en: '', id: '' } }), fields: [{ key: 'label', type: 'i18n', label: 'Label' }, { key: 'value', type: 'i18n', label: 'Nilai' }] },
-        ], a)),
-        collection({
-          title: 'Kartu keahlian', noun: 'kartu', arr: () => a.cards, schema: SCHEMA.aboutCard,
-          summary: (c) => ({ title: txId(c.title), sub: txId(c.desc), icon: c.icon, color: c.color }),
-          make: () => ({ visible: true, icon: 'star', color: 'blue', title: { en: '', id: '' }, desc: { en: '', id: '' } }),
-          idFrom: (c) => tx(c.title),
-        }));
+        sectionSettingsCard(sectionOf('about')),
+        formCard('aboutParagraphs'), formCard('aboutInfo'),
+        collection(collSpec('aboutCards', S.draft)));
     },
 
     experience() {
-      const sec = sectionOf('experience'), ex = S.draft.experience;
-      const tabLabel = (k) => { const t = ex.tabs.find((x) => x.key === k); return t ? txId(t.label) : '(tab tidak ada!)'; };
-      let itemsBox;
       return h('div', null,
         pageHead('Pengalaman', 'Pengalaman kerja, organisasi, kepanitiaan, dan lainnya.'),
-        sectionSettingsCard(sec),
-        card('Tab kategori', 'Contoh: Kerja, Organisasi. Tab tanpa item otomatis disembunyikan.', formGrid([
-          { key: 'tabs', type: 'list', label: '', addLabel: 'Tambah tab', make: (arr) => ({ key: uniqueId('tab', arr.map((t) => t.key)), icon: '⭐', label: { en: '', id: '' } }), fields: [
-            { key: 'label', type: 'i18n', label: 'Nama tab' },
-            { key: 'icon', type: 'text', label: 'Emoji', placeholder: '💼' },
-            { key: 'key', type: 'text', label: 'Kode (unik)', help: 'Jangan diubah jika sudah dipakai item.', onChange: () => itemsBox && itemsBox.refresh && itemsBox.refresh() },
-          ] },
-        ], ex)),
-        itemsBox = collection({
-          title: 'Daftar pengalaman', noun: 'pengalaman', arr: () => ex.items, schema: SCHEMA.experience,
-          summary: (e) => ({ title: txId(e.role), sub: [tabLabel(e.tab), e.org, e.period].filter(Boolean).join(' · '), icon: e.icon, color: e.color }),
-          make: () => ({ visible: true, tab: (ex.tabs[0] || {}).key, icon: '⭐', color: 'blue', role: { en: '', id: '' }, org: '', location: { en: '', id: '' }, period: '', bullets: [], tags: [], detail: { org: '', desc: { en: '', id: '' }, responsibilities: [], learning: { en: '', id: '' }, tags: [] } }),
-          idFrom: (e) => tx(e.role),
-          validate: (e) => (ex.tabs.some((t) => t.key === e.tab) ? '' : 'Pilih tab kategori (buat tab dulu jika belum ada).'),
-        }));
+        sectionSettingsCard(sectionOf('experience')),
+        formCard('expTabs'),
+        collection(collSpec('experience', S.draft)));
     },
 
     projects() {
-      const sec = sectionOf('projects'), pr = S.draft.projects;
       return h('div', null,
         pageHead('Proyek', 'Karya, aplikasi, dan studi kasus.'),
-        sectionSettingsCard(sec),
-        card('Filter proyek', 'Tombol filter di atas daftar proyek. Filter tanpa proyek otomatis disembunyikan.', formGrid([
-          { key: 'filters', type: 'list', label: '', addLabel: 'Tambah filter', make: (arr) => ({ key: uniqueId('filter', arr.map((f) => f.key)), label: { en: '', id: '' } }), fields: [
-            { key: 'label', type: 'i18n', label: 'Nama filter' },
-            { key: 'key', type: 'text', label: 'Kode (unik)', help: 'Jangan diubah jika sudah dipakai proyek.' },
-          ] },
-        ], pr)),
-        collection({
-          title: 'Daftar proyek', noun: 'proyek', arr: () => pr.items, schema: SCHEMA.project,
-          summary: (p) => ({ title: txId(p.title), sub: [txId(p.badge), p.year].filter(Boolean).join(' · '), img: p.image, icon: p.icon }),
-          make: () => ({ visible: true, featured: false, title: { en: '', id: '' }, desc: { en: '', id: '' }, badge: { en: '', id: '' }, badgeColor: 'blue', year: String(new Date().getFullYear()), image: '', icon: 'monitor', categories: [], tags: [], github: '', live: '', detail: { category: { en: '', id: '' }, desc: { en: '', id: '' }, challenges: [], outcome: { en: '', id: '' }, tech: [] } }),
-          idFrom: (p) => tx(p.title),
-        }));
+        sectionSettingsCard(sectionOf('projects')),
+        formCard('projFilters'),
+        collection(collSpec('projects', S.draft)));
     },
 
     certifications() {
-      const sec = sectionOf('certifications');
       return h('div', null,
         pageHead('Sertifikasi', 'Sertifikat, kursus, dan penghargaan.'),
-        sectionSettingsCard(sec),
-        collection({
-          title: 'Daftar sertifikasi', noun: 'sertifikasi', arr: () => S.draft.certifications.items, schema: SCHEMA.cert,
-          summary: (c) => ({ title: txId(c.title), sub: [c.issuer, c.year].filter(Boolean).join(' · '), img: c.image, icon: c.icon }),
-          make: () => ({ visible: true, title: { en: '', id: '' }, issuer: '', year: String(new Date().getFullYear()), desc: { en: '', id: '' }, icon: 'award', color1: '#667eea', color2: '#764ba2', image: '', url: '', tags: [] }),
-          idFrom: (c) => tx(c.title),
-        }));
+        sectionSettingsCard(sectionOf('certifications')),
+        collection(collSpec('certifications', S.draft)));
     },
 
     skills() {
-      const sec = sectionOf('skills');
       return h('div', null,
         pageHead('Keahlian', 'Kelompok keahlian teknis dan soft skill.'),
-        sectionSettingsCard(sec),
-        collection({
-          title: 'Kelompok keahlian', noun: 'kelompok', arr: () => S.draft.skills.groups, schema: SCHEMA.skillGroup,
-          summary: (g) => ({ title: txId(g.title), sub: (g.items || []).map(txId).join(', '), icon: g.icon, color: g.color }),
-          make: () => ({ visible: true, title: { en: '', id: '' }, icon: 'zap', color: 'blue', items: [] }),
-          idFrom: (g) => tx(g.title),
-        }));
+        sectionSettingsCard(sectionOf('skills')),
+        collection(collSpec('skills', S.draft)));
     },
 
     contact() {
-      const sec = sectionOf('contact');
       return h('div', null,
         pageHead('Kontak', 'Email, telepon, dan lokasi diambil dari menu Profil & Sosial.'),
-        sectionSettingsCard(sec),
-        card('Formulir kontak', 'Mode "Pesan" menyimpan pesan ke menu Pesan masuk dan mengirim notifikasi email. Mode "WhatsApp" membuka WhatsApp dengan pesan siap kirim.', formGrid([
-          { key: 'formEnabled', type: 'bool', label: 'Tampilkan formulir', defaultOn: true, switchLabel: 'Tampil' },
-          { key: 'formMode', type: 'select', label: 'Cara kirim', options: [{ value: 'email', label: 'Pesan ke kotak masuk admin + email' }, { value: 'whatsapp', label: 'Buka WhatsApp' }] },
-          { key: 'formTitle', type: 'i18n', label: 'Judul formulir' },
-          { key: 'emailSendLabel', type: 'i18n', label: 'Teks tombol (mode Pesan)' },
-          { key: 'sendLabel', type: 'i18n', label: 'Teks tombol (mode WhatsApp)' },
-          { key: 'showWhatsappLink', type: 'bool', label: 'Link WhatsApp di bawah formulir (mode Pesan)', defaultOn: true, switchLabel: 'Tampil' },
-        ], S.draft.contact)),
+        sectionSettingsCard(sectionOf('contact')),
+        formCard('contact'),
         h('div', { class: 'notice' }, 'Link sosial yang tampil di Kontak diatur dengan opsi "Bagian Kontak" di menu ', h('button', { class: 'link-btn', onclick: () => go('profile') }, 'Profil & Sosial'), '.'));
     },
 
@@ -908,43 +1056,16 @@
             if (!(await confirmBox('Hapus bagian ini?', 'Bagian beserta seluruh isinya akan dihapus dari draft.', 'Hapus bagian', true))) return;
             S.draft.sections.splice(S.draft.sections.indexOf(sec), 1); changed(); go('sections'); toast('Bagian dihapus.', 'ok');
           } }, icon('trash', 15), 'Hapus bagian')),
-        sectionSettingsCard(sec, [
-          { key: 'id', type: 'text', label: 'Kode anchor (#)', help: 'Dipakai di URL, mis. #prestasi. Huruf kecil dan tanda hubung saja (otomatis dirapikan).', onChange: (v, o) => {
-            o.id = uniqueId(v, S.draft.sections.filter((x) => x !== o).map((x) => x.id).concat(['admin', 'main', 'app', 'footer']));
-            S.page = 'custom:' + o.id;
-            history.replaceState(null, '', '#' + S.page);
-          } },
-          { key: 'layout', type: 'select', label: 'Tata letak item', options: LAYOUTS },
-          { key: 'columns', type: 'select', label: 'Jumlah kolom (kartu/galeri)', options: [{ value: '2', label: '2 kolom' }, { value: '3', label: '3 kolom' }, { value: '4', label: '4 kolom' }] },
-        ]),
-        card('Paragraf pembuka', 'Opsional. Tampil di atas item. Gunakan **teks** untuk huruf tebal.', formGrid([{ key: 'body', type: 'i18nList', label: 'Paragraf', area: true, addLabel: 'Tambah paragraf' }], sec)),
-        collection({
-          title: 'Item', noun: 'item', arr: () => sec.items, schema: SCHEMA.customItem,
-          summary: (i) => ({ title: txId(i.title), sub: [txId(i.subtitle), i.date].filter(Boolean).join(' · '), img: i.image, icon: i.icon || 'file', color: i.color }),
-          make: () => ({ visible: true, title: { en: '', id: '' }, subtitle: { en: '', id: '' }, date: '', desc: { en: '', id: '' }, image: '', icon: 'star', color: 'blue', tags: [], link: '', linkLabel: { en: '', id: '' } }),
-          idFrom: (i) => tx(i.title),
-        }));
+        card('Pengaturan bagian', `Tampil di situs sebagai #${sec.id}. Urutan bagian diatur di menu "Bagian & Menu".`,
+          formGrid(sectionFields(sec, S.draft, (newId) => { S.page = 'custom:' + newId; history.replaceState(null, '', '#' + S.page); }), sec)),
+        card(FORMS.customBody.title, FORMS.customBody.desc, formGrid(FORMS.customBody.fields, sec)),
+        collection(collSpec('custom:' + sec.id, S.draft)));
     },
 
     seo() {
       return h('div', null,
         pageHead('SEO & Footer', 'Judul tab browser, deskripsi untuk Google & media sosial, serta teks footer.'),
-        card('SEO', null, formGrid([
-          { key: 'metaTitle', type: 'text', label: 'Judul halaman', wide: true },
-          { key: 'metaDescription', type: 'i18nArea', label: 'Deskripsi meta', rows: 3 },
-          { key: 'siteUrl', type: 'url', label: 'URL situs', placeholder: 'https://…' },
-          { key: 'ogImage', type: 'image', label: 'Gambar pratinjau link (og:image)', maxW: 1200 },
-        ], S.draft.settings)),
-        card('Tampilan', null, formGrid([
-          { key: 'defaultLang', type: 'select', label: 'Bahasa awal', options: [{ value: 'en', label: 'English' }, { value: 'id', label: 'Bahasa Indonesia' }] },
-          { key: 'defaultTheme', type: 'select', label: 'Tema awal', options: [{ value: 'dark', label: 'Gelap' }, { value: 'light', label: 'Terang' }] },
-          { key: 'showPreloader', type: 'bool', label: 'Animasi pemuatan', defaultOn: true, switchLabel: 'Aktif' },
-          { key: 'showCursorGlow', type: 'bool', label: 'Cahaya kursor (desktop)', defaultOn: true, switchLabel: 'Aktif' },
-        ], S.draft.settings)),
-        card('Footer', null, formGrid([
-          { key: 'tagline', type: 'i18n', label: 'Tagline' },
-          { key: 'copyright', type: 'i18n', label: 'Teks hak cipta', help: '{year} otomatis diganti tahun berjalan.' },
-        ], S.draft.footer)));
+        formCard('seo'), formCard('display'), formCard('footer'));
     },
 
     data() {
@@ -1167,8 +1288,10 @@
       clearDraft();
       saveDraftNow();
       toast('Berhasil dipublikasikan! Perubahan langsung tampil di situs.', 'ok', 5000);
+      return true;
     } catch (e) {
       toast('Gagal mempublikasikan: ' + e.message, 'error', 8000);
+      return false;
     } finally {
       S.publishing = false; updateStatus();
     }
@@ -1231,6 +1354,8 @@
 
   function renderShell() {
     const root = $('#root');
+    const favEl = document.getElementById('favicon');
+    if (favEl) favEl.href = imgSrc(S.draft.settings.favicon || 'favicon.png');
     const [base, arg] = S.page.split(':');
     const pageFn = PAGES[base] || PAGES.dashboard;
     let pageEl;
@@ -1257,6 +1382,7 @@
       h('div', { class: 'top-actions' },
         discardBtn,
         h('a', { class: 'btn ghost', href: '../', target: '_blank', rel: 'noopener' }, 'Lihat situs'),
+        S.mode === 'db' ? h('a', { class: 'btn', href: '../?edit=1', title: 'Edit konten langsung di tampilan situs' }, icon('pen', 15), 'Edit di situs') : null,
         h('button', { class: 'btn', onclick: openPreview }, icon('eye', 15), 'Pratinjau'),
         publishBtn));
 
@@ -1368,22 +1494,24 @@
   let recoveryPending = /type=recovery/.test(location.hash);
   const authLinkError = /error_description=([^&]+)/.exec(location.hash);
 
+  /** Picks the working copy: a saved browser draft (asking if it's based on an older version) or the published content. */
+  async function resolveDraft() {
+    let draft = null;
+    try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { draft = null; }
+    if (!draft || !draft.content || strip(normalize(draft.content)) === strip(S.published)) return clone(S.published);
+    const stale = S.mode === 'db' && draft.baseVersion && S.remoteVersion && draft.baseVersion !== S.remoteVersion;
+    if (!stale) {
+      toast('Melanjutkan draft yang tersimpan (' + fmtTime(draft.savedAt) + ').', 'info', 5000);
+      return normalize(draft.content);
+    }
+    const useDraft = await confirmBox('Ada draft lama', `Draft dari ${fmtTime(draft.savedAt)} dibuat dari versi konten yang lebih lama. Lanjutkan draft itu (bisa menimpa perubahan terbaru) atau mulai dari versi terbaru?`, 'Pakai draft lama');
+    return useDraft ? normalize(draft.content) : clone(S.published);
+  }
+
   async function startEditor(published, version) {
     S.published = normalize(published);
     S.remoteVersion = version || null;
-    let draft = null;
-    try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { draft = null; }
-    S.draft = clone(S.published);
-    if (draft && draft.content && strip(normalize(draft.content)) !== strip(S.published)) {
-      const stale = S.mode === 'db' && draft.baseVersion && S.remoteVersion && draft.baseVersion !== S.remoteVersion;
-      if (!stale) {
-        S.draft = normalize(draft.content);
-        toast('Melanjutkan draft yang tersimpan (' + fmtTime(draft.savedAt) + ').', 'info', 5000);
-      } else {
-        const useDraft = await confirmBox('Ada draft lama', `Draft dari ${fmtTime(draft.savedAt)} dibuat dari versi konten yang lebih lama. Lanjutkan draft itu (bisa menimpa perubahan terbaru) atau mulai dari versi terbaru?`, 'Pakai draft lama');
-        S.draft = useDraft ? normalize(draft.content) : clone(S.published);
-      }
-    }
+    S.draft = await resolveDraft();
     saveDraftNow();
     const hash = decodeURIComponent(location.hash.slice(1));
     S.page = hash && PAGES[hash.split(':')[0]] ? hash : 'dashboard';
@@ -1432,6 +1560,40 @@
   }
 
   window.addEventListener('beforeunload', () => saveDraftNow());
+
+  // ------------------------------------------------------------
+  // EMBED API – used by inline editing on the public site (inline-edit.js)
+  // ------------------------------------------------------------
+  window.PortfolioAdmin = {
+    h, icon, modal, confirmBox, toast, field, formGrid, collection, openItemEditor, openFormEditor,
+    SCHEMA, LAYOUTS, COLLECTIONS, FORMS, collSpec, sectionFields, newCustomSection, RESERVED_IDS,
+    normalize, clone, uniqueId, slug, tx, txId, changed, saveDraftNow, isDirty, needsPublish, publish,
+    state: S,
+    /** Logs in with the stored Supabase session and loads published content + draft. */
+    async connect() {
+      if (!hasDb) return { ok: false, reason: 'config' };
+      if (!client()) return { ok: false, reason: 'lib' };
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) { markSignedIn(false); return { ok: false, reason: 'login' }; }
+      S.user = session.user;
+      try {
+        if (!(await checkAdmin())) return { ok: false, reason: 'forbidden', email: session.user.email };
+        const row = await loadRemote();
+        S.mode = 'db';
+        S.published = normalize(row ? row.data : clone(window.PORTFOLIO_CONTENT || {}));
+        S.remoteVersion = row ? row.updated_at : null;
+        S.draft = await resolveDraft();
+        saveDraftNow();
+        return { ok: true, email: session.user.email };
+      } catch (e) {
+        return { ok: false, reason: e.code === 'no-schema' ? 'schema' : 'error', message: e.message };
+      }
+    },
+    /** Reset the working copy to the published version. */
+    discard() { S.draft = clone(S.published); clearDraft(); saveDraftNow(); return S.draft; },
+  };
+  if (EMBED) return;
+
   window.addEventListener('hashchange', () => { const p = decodeURIComponent(location.hash.slice(1)); if (S.draft && S.mode && p && p !== S.page && PAGES[p.split(':')[0]]) { S.page = p; renderShell(); } });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && S.draft) { e.preventDefault(); saveDraftNow(); toast('Draft tersimpan.', 'ok', 1500); }

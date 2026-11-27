@@ -2714,3 +2714,60 @@ body.menu-open { overflow: hidden; }
 #formMsg:empty { display: none; }
 .form-alt { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 0.82rem; color: var(--text-secondary); text-decoration: none; }
 .form-alt:hover { color: var(--accent-green); }
+
+/* admin shortcut (only on devices signed in to admin) */
+.admin-fab-wrap { position: fixed; left: 20px; bottom: 20px; z-index: 850; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.admin-fab-wrap .admin-fab { position: static; cursor: pointer; font-family: inherit; }
+body.has-preview-bar .admin-fab-wrap { bottom: 72px; }
+.admin-fab-menu { display: flex; flex-direction: column; min-width: 220px; padding: 6px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-color); box-shadow: var(--shadow-card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.admin-fab-menu[hidden] { display: none; }
+.admin-fab-menu button, .admin-fab-menu a { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 0; background: none; color: var(--text-primary); font: 600 0.85rem/1.2 var(--font-body); text-decoration: none; cursor: pointer; text-align: left; }
+.admin-fab-menu button:hover, .admin-fab-menu a:hover { background: var(--accent-blue-soft); color: var(--accent-blue); }
+
+/* ==============================
+   CONSISTENT BUTTON SYSTEM
+   primary / active  → brand gradient + white text
+   secondary hover   → soft blue background, blue border + text
+   ============================== */
+.nav-link.active,
+.exp-tab.active,
+.proj-filter.active,
+.btn-primary,
+.back-to-top {
+  background: var(--gradient-main);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+}
+.nav-link.active:hover, .exp-tab.active:hover, .proj-filter.active:hover { color: #fff; border-color: transparent; }
+
+#searchToggle:hover, #themeToggle:hover, .btn-lang:hover, .btn-icon:hover,
+.proj-filter:not(.active):hover, .exp-tab:not(.active):hover,
+.btn-view-details:hover, .btn-view-exp:hover, .chip:hover, .skill-pill:hover,
+.btn-ghost:hover, .admin-fab:hover {
+  background: var(--accent-blue-soft);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: var(--accent-blue);
+  box-shadow: none;
+}
+.profile-link-btn:hover { background: var(--gradient-main); color: #fff; border-color: transparent; }
+
+/* preview bar uses the same dark style as the editing toolbar */
+.preview-bar { background: #101828; color: #e4e7ec; border: 1px solid rgba(255, 255, 255, 0.08); }
+.preview-bar a { color: #fff; background: var(--gradient-main); padding: 6px 12px; border-radius: var(--radius-full); text-decoration: none; font-weight: 700; }
+
+/* small phones: keep the navbar inside the screen */
+@media (max-width: 480px) {
+  .nav-inner { gap: 10px; }
+  .nav-logo { flex-shrink: 1; min-width: 0; gap: 8px; }
+  .nav-brand { min-width: 0; }
+  .nav-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-actions { gap: 4px; }
+  .nav-actions .btn-icon { width: 36px; height: 36px; }
+  .btn-lang { height: 36px; padding: 0 10px; }
+  .btn-lang svg { display: none; }
+  #langToggle { margin-left: 0; }
+  .hamburger { padding: 6px; }
+}
+/* search dialog never wider than the screen */
+.search-modal { width: min(620px, calc(100% - 32px)); margin: 0; }

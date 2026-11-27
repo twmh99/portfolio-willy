@@ -52,7 +52,16 @@
   function rich(v) {
     return esc(t(v)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>');
   }
-  const visible = (arr) => (arr || []).filter((x) => x && x.visible !== false);
+  // ---- inline editing hooks: only active for a signed-in admin in edit mode (see inline-edit.js) ----
+  const ED = { on: false, reg: [], after: null };
+  /** In edit mode hidden items are still rendered (dimmed) so they can be shown again. */
+  const visible = (arr) => (arr || []).filter((x) => x && (ED.on || x.visible !== false));
+  /** data-ed: links an element's plain text to obj[key] (current language) for in-place typing. */
+  function ea(obj, key) { if (!ED.on || !obj) return ''; ED.reg.push([obj, key]); return ` data-ed="${ED.reg.length - 1}"`; }
+  /** data-item: marks one item of a collection so edit/move/delete controls can be attached. */
+  const ia = (key, it) => (ED.on && it ? ` data-item="${esc(key)}|${esc(it.id || '')}"${it.visible === false ? ' data-hidden="1"' : ''}` : '');
+  /** data-list: container where the "+ Tambah" button goes. */
+  const la = (key, extra) => (ED.on ? ` data-list="${esc(key)}"${extra || ''}` : '');
 
   const COLORS = { blue: '#3b82f6', purple: '#8b5cf6', green: '#10b981', orange: '#f59e0b', pink: '#ec4899', teal: '#14b8a6', red: '#ef4444' };
   const colorKey = (c) => (COLORS[c] ? c : 'blue');
@@ -122,9 +131,9 @@
   function sectionHeader(s) {
     const label = t(s.label), title = t(s.title), grad = t(s.titleGrad), sub = t(s.subtitle);
     return `<div class="section-header" data-animate>
-      ${label ? `<p class="section-label">${esc(label)}</p>` : ''}
-      <h2 class="section-title">${esc(title)}${title && grad ? (s.titleBreak ? '<br/>' : ' ') : ''}${grad ? `<span class="gradient-text">${esc(grad)}</span>` : ''}</h2>
-      ${sub ? `<p class="section-subtitle">${esc(sub)}</p>` : ''}
+      ${label ? `<p class="section-label"${ea(s, 'label')}>${esc(label)}</p>` : ''}
+      <h2 class="section-title">${title ? `<span${ea(s, 'title')}>${esc(title)}</span>` : ''}${title && grad ? (s.titleBreak ? '<br/>' : ' ') : ''}${grad ? `<span class="gradient-text"${ea(s, 'titleGrad')}>${esc(grad)}</span>` : ''}</h2>
+      ${sub ? `<p class="section-subtitle"${ea(s, 'subtitle')}>${esc(sub)}</p>` : ''}
     </div>`;
   }
 
@@ -133,8 +142,8 @@
     const stats = visible(C.stats);
     const chips = (h.chips || []).map((c) => `<span class="chip">${esc(t(c))}</span>`).join('');
     const statsHtml = stats.map((st, i) => `${i ? '<div class="stat-divider"></div>' : ''}
-      <div class="stat"><span class="stat-num" data-value="${esc(st.value)}" data-suffix="${esc(st.suffix || '')}">${esc(st.value)}${esc(st.suffix || '')}</span>
-      <span class="stat-label">${esc(t(st.label))}</span></div>`).join('');
+      <div class="stat"${ia('stats', st)}><span class="stat-num" data-value="${esc(st.value)}" data-suffix="${esc(st.suffix || '')}">${esc(st.value)}${esc(st.suffix || '')}</span>
+      <span class="stat-label"${ea(st, 'label')}>${esc(t(st.label))}</span></div>`).join('');
     const heroLinks = [
       p.email ? { url: 'mailto:' + p.email, icon: 'mail', label: 'Email' } : null,
       ...visible(C.socials).filter((x) => x.showInHero).map((x) => ({ url: x.url, icon: x.icon, label: x.label, ext: true })),
@@ -144,10 +153,10 @@
     return `<section class="hero section" id="${esc(s.id)}">
       <div class="container hero-inner">
         <div class="hero-content">
-          ${h.available !== false && t(h.badge) ? `<div class="badge animate-in" style="--delay:0.1s"><span class="badge-dot"></span><span>${esc(t(h.badge))}</span></div>` : ''}
+          ${h.available !== false && t(h.badge) ? `<div class="badge animate-in" style="--delay:0.1s"><span class="badge-dot"></span><span${ea(h, 'badge')}>${esc(t(h.badge))}</span></div>` : ''}
           <h1 class="hero-title animate-in" style="--delay:0.2s">
-            <span>${esc(t(h.title1))}</span><br />
-            <span class="gradient-text">${esc(t(h.title2))}</span><br />
+            <span${ea(h, 'title1')}>${esc(t(h.title1))}</span><br />
+            <span class="gradient-text"${ea(h, 'title2')}>${esc(t(h.title2))}</span><br />
             <span class="typewriter-text" id="typewriterText"></span><span class="typewriter-cursor" aria-hidden="true">|</span>
           </h1>
           <p class="hero-subtitle animate-in" style="--delay:0.3s">${rich(h.subtitle)}</p>
@@ -156,21 +165,21 @@
             ${t(cta1.label) ? `<a href="${esc(safeUrl(cta1.href) || '#projects')}" class="btn btn-primary btn-lg">${esc(t(cta1.label))}</a>` : ''}
             ${t(cta2.label) ? `<a href="${esc(safeUrl(cta2.href) || '#contact')}" class="btn btn-ghost btn-lg">${icon('mail', 16)}<span>${esc(t(cta2.label))}</span></a>` : ''}
           </div>
-          ${statsHtml ? `<div class="hero-stats animate-in" style="--delay:0.6s">${statsHtml}</div>` : ''}
+          ${statsHtml || ED.on ? `<div class="hero-stats animate-in" style="--delay:0.6s"${la('stats')}>${statsHtml}</div>` : ''}
         </div>
         <div class="hero-visual animate-in" style="--delay:0.3s">
           <div class="hero-card glass-card">
             <div class="profile-ring"><div class="profile-avatar"><img src="${esc(img(p.photo))}" alt="${esc(p.fullName)}" width="160" height="160" decoding="async" /></div></div>
-            <h3 class="profile-name">${esc(p.fullName)}</h3>
-            <p class="profile-role">${esc(t(p.role))}</p>
-            ${p.location ? `<p class="profile-location">${icon('pin', 14)} ${esc(p.location)}</p>` : ''}
+            <h3 class="profile-name"${ea(p, 'fullName')}>${esc(p.fullName)}</h3>
+            <p class="profile-role"${ea(p, 'role')}>${esc(t(p.role))}</p>
+            ${p.location ? `<p class="profile-location">${icon('pin', 14)} <span${ea(p, 'location')}>${esc(p.location)}</span></p>` : ''}
             <div class="profile-tags">${tagsHtml(p.tags)}</div>
             <div class="profile-links">${heroLinks.map((l) => `<a href="${esc(safeUrl(l.url))}" class="profile-link-btn" title="${esc(l.label)}" aria-label="${esc(l.label)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${icon(l.icon, 16)}</a>`).join('')}</div>
             ${(p.floatBadges || []).slice(0, 2).map((b, i) => `<div class="float-badge float-${i + 1}">${icon(b.icon || 'star', 14)} ${esc(t(b.text))}</div>`).join('')}
           </div>
         </div>
       </div>
-      ${t(h.scrollHint) ? `<div class="hero-scroll-indicator" aria-hidden="true"><span>${esc(t(h.scrollHint))}</span><div class="scroll-line"></div></div>` : ''}
+      ${t(h.scrollHint) ? `<div class="hero-scroll-indicator" aria-hidden="true"><span${ea(h, 'scrollHint')}>${esc(t(h.scrollHint))}</span><div class="scroll-line"></div></div>` : ''}
     </section>`;
   }
 
@@ -182,14 +191,14 @@
         <div class="about-text">
           ${(a.paragraphs || []).map((p) => `<p class="about-desc">${rich(p)}</p>`).join('')}
           <div class="about-info-grid">
-            ${(a.info || []).filter((i) => t(i.value)).map((i) => `<div class="info-item"><span class="info-label">${esc(t(i.label))}</span><span class="info-value">${esc(t(i.value))}</span></div>`).join('')}
+            ${(a.info || []).filter((i) => ED.on || t(i.value)).map((i) => `<div class="info-item"><span class="info-label"${ea(i, 'label')}>${esc(t(i.label))}</span><span class="info-value"${ea(i, 'value')}>${esc(t(i.value))}</span></div>`).join('')}
           </div>
         </div>
-        <div class="about-cards">
-          ${visible(a.cards).map((c) => `<div class="about-card glass-card">
+        <div class="about-cards"${la('aboutCards')}>
+          ${visible(a.cards).map((c) => `<div class="about-card glass-card"${ia('aboutCards', c)}>
             <div class="about-card-icon" style="background:${soft(c.color)}">${isEmoji(c.icon) ? `<span class="emoji-icon">${esc(c.icon)}</span>` : icon(c.icon, 22, { color: colorHex(c.color) })}</div>
-            <h3 class="about-card-title">${esc(t(c.title))}</h3>
-            <p>${esc(t(c.desc))}</p>
+            <h3 class="about-card-title"${ea(c, 'title')}>${esc(t(c.title))}</h3>
+            <p${ea(c, 'desc')}>${esc(t(c.desc))}</p>
           </div>`).join('')}
         </div>
       </div>
@@ -198,18 +207,19 @@
 
   function timelineItem(it, opts) {
     const loc = t(it.location);
-    return `<div class="timeline-item">
+    const o = (opts && opts.src) || it, custom = !!(opts && opts.src);
+    return `<div class="timeline-item"${ia(opts && opts.key, o)}>
       <div class="timeline-dot accent-${colorKey(it.color)}"></div>
       <div class="timeline-content glass-card">
         <div class="timeline-header">
           <div>
-            <h3 class="timeline-role">${esc(t(it.role || it.title))}</h3>
-            ${(it.org || t(it.subtitle)) ? `<p class="timeline-org">${esc(it.org || t(it.subtitle))}</p>` : ''}
-            ${loc ? `<p class="timeline-loc">${icon('pin', 12)} ${esc(loc)}</p>` : ''}
+            <h3 class="timeline-role"${ea(o, custom ? 'title' : 'role')}>${esc(t(it.role || it.title))}</h3>
+            ${(it.org || t(it.subtitle)) ? `<p class="timeline-org"${ea(o, custom ? 'subtitle' : 'org')}>${esc(it.org || t(it.subtitle))}</p>` : ''}
+            ${loc ? `<p class="timeline-loc">${icon('pin', 12)} <span${ea(o, 'location')}>${esc(loc)}</span></p>` : ''}
           </div>
-          ${(it.period || it.date) ? `<span class="timeline-date">${esc(it.period || it.date)}</span>` : ''}
+          ${(it.period || it.date) ? `<span class="timeline-date"${ea(o, custom ? 'date' : 'period')}>${esc(it.period || it.date)}</span>` : ''}
         </div>
-        ${(it.bullets || []).length ? `<ul class="timeline-bullets">${it.bullets.map((b) => `<li>${esc(t(b))}</li>`).join('')}</ul>` : ''}
+        ${(it.bullets || []).length ? `<ul class="timeline-bullets">${it.bullets.map((b, bi) => `<li${ea(o.bullets, bi)}>${esc(t(b))}</li>`).join('')}</ul>` : ''}
         ${t(it.desc) && !(it.bullets || []).length ? `<p class="custom-desc">${rich(it.desc)}</p>` : ''}
         ${(it.tags || []).length ? `<div class="timeline-tags">${tagsHtml(it.tags)}</div>` : ''}
         ${opts && opts.detail ? `<button class="btn-view-exp" data-exp="${esc(it.id)}">${esc(u('viewDetails'))}</button>` : ''}
@@ -221,17 +231,17 @@
   function renderExperience(s) {
     const ex = C.experience || {};
     const items = visible(ex.items);
-    const tabs = (ex.tabs || []).filter((tb) => items.some((i) => i.tab === tb.key));
-    if (!tabs.length) return '';
+    const tabs = (ex.tabs || []).filter((tb) => ED.on || items.some((i) => i.tab === tb.key));
+    if (!tabs.length) return ED.on ? `<section class="section experience-section" id="${esc(s.id)}"><div class="container">${sectionHeader(s)}</div></section>` : '';
     let active = state.expTab && tabs.some((x) => x.key === state.expTab) ? state.expTab : tabs[0].key;
     state.expTab = active;
     return `<section class="section experience-section" id="${esc(s.id)}"><div class="container">
       ${sectionHeader(s)}
-      ${tabs.length > 1 ? `<div class="experience-tabs" role="tablist" data-animate>
+      ${tabs.length > 1 || ED.on ? `<div class="experience-tabs" role="tablist" data-animate>
         ${tabs.map((tb) => `<button class="exp-tab${tb.key === active ? ' active' : ''}" role="tab" aria-selected="${tb.key === active}" data-tab="${esc(tb.key)}">${tb.icon ? esc(tb.icon) + ' ' : ''}${esc(t(tb.label))}</button>`).join('')}
       </div>` : ''}
       ${tabs.map((tb) => `<div class="exp-panel${tb.key === active ? ' active' : ''}" id="tab-${esc(tb.key)}" role="tabpanel" data-animate>
-        <div class="timeline">${items.filter((i) => i.tab === tb.key).map((i) => timelineItem(i, { detail: true })).join('')}</div>
+        <div class="timeline"${la('experience', ` data-tab="${esc(tb.key)}"`)}>${items.filter((i) => i.tab === tb.key).map((i) => timelineItem(i, { detail: true, key: 'experience' })).join('')}</div>
       </div>`).join('')}
     </div></section>`;
   }
@@ -239,7 +249,7 @@
   function renderProjects(s) {
     const pr = C.projects || {};
     const items = visible(pr.items);
-    if (!items.length) return '';
+    if (!items.length && !ED.on) return '';
     const filters = (pr.filters || []).filter((f) => items.some((i) => (i.categories || []).includes(f.key)));
     const f = state.projFilter || 'all';
     return `<section class="section projects-section" id="${esc(s.id)}"><div class="container">
@@ -248,21 +258,21 @@
         <button class="proj-filter${f === 'all' ? ' active' : ''}" data-filter="all">${esc(u('all'))}</button>
         ${filters.map((x) => `<button class="proj-filter${f === x.key ? ' active' : ''}" data-filter="${esc(x.key)}">${esc(t(x.label))}</button>`).join('')}
       </div>` : ''}
-      <div class="projects-grid" data-animate>
+      <div class="projects-grid" data-animate${la('projects')}>
         ${items.map((p, i) => {
           const hide = f !== 'all' && !(p.categories || []).includes(f);
-          return `<article class="project-card glass-card${p.featured ? ' featured' : ''}${hide ? ' hidden' : ''}" data-category="${esc((p.categories || []).join(' '))}">
+          return `<article class="project-card glass-card${p.featured ? ' featured' : ''}${hide ? ' hidden' : ''}" data-category="${esc((p.categories || []).join(' '))}"${ia('projects', p)}>
             <div class="project-visual project-visual-${(i % 3) + 1}">
               ${p.image ? `<img src="${esc(img(p.image))}" alt="${esc(t(p.title))}" class="project-img" loading="lazy" decoding="async" onerror="this.remove()" />` : ''}
               <div class="project-icon-large">${icon(p.icon || 'monitor', 48, { strokeWidth: 1.5 })}</div>
             </div>
             <div class="project-body">
               <div class="project-meta">
-                ${t(p.badge) ? `<span class="badge-mini ${colorKey(p.badgeColor)}">${esc(t(p.badge))}</span>` : ''}
-                ${p.year ? `<span class="badge-mini">${esc(p.year)}</span>` : ''}
+                ${t(p.badge) ? `<span class="badge-mini ${colorKey(p.badgeColor)}"${ea(p, 'badge')}>${esc(t(p.badge))}</span>` : ''}
+                ${p.year ? `<span class="badge-mini"${ea(p, 'year')}>${esc(p.year)}</span>` : ''}
               </div>
-              <h3 class="project-title">${esc(t(p.title))}</h3>
-              <p class="project-desc">${esc(t(p.desc))}</p>
+              <h3 class="project-title"${ea(p, 'title')}>${esc(t(p.title))}</h3>
+              <p class="project-desc"${ea(p, 'desc')}>${esc(t(p.desc))}</p>
               <div class="project-tech">${tagsHtml(p.tags)}</div>
               <button class="btn-view-details" data-project="${esc(p.id)}">${esc(u('viewDetails'))}</button>
             </div>
@@ -274,18 +284,18 @@
 
   function renderCerts(s) {
     const items = visible((C.certifications || {}).items);
-    if (!items.length) return '';
+    if (!items.length && !ED.on) return '';
     return `<section class="section certifications-section" id="${esc(s.id)}"><div class="container">
       ${sectionHeader(s)}
-      <div class="certs-grid" data-animate>
-        ${items.map((c) => `<article class="cert-card glass-card">
+      <div class="certs-grid" data-animate${la('certifications')}>
+        ${items.map((c) => `<article class="cert-card glass-card"${ia('certifications', c)}>
           <div class="cert-icon" style="background:linear-gradient(135deg, ${esc(colorHex(c.color1))} 0%, ${esc(colorHex(c.color2 || c.color1))} 100%)">
             ${c.image ? `<img src="${esc(img(c.image))}" alt="" class="cert-logo" loading="lazy" />` : icon(c.icon || 'award', 24, { color: '#fff' })}
           </div>
           <div class="cert-body">
             <span class="cert-year">${esc([c.year, c.issuer].filter(Boolean).join(' · '))}</span>
-            <h3 class="cert-title">${esc(t(c.title))}</h3>
-            <p class="cert-desc">${esc(t(c.desc))}</p>
+            <h3 class="cert-title"${ea(c, 'title')}>${esc(t(c.title))}</h3>
+            <p class="cert-desc"${ea(c, 'desc')}>${esc(t(c.desc))}</p>
             <div class="cert-tags">${tagsHtml(c.tags)}</div>
             ${safeUrl(c.url) ? `<a class="cert-link" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${esc(u('credential'))} ${icon('external', 13)}</a>` : ''}
           </div>
@@ -296,26 +306,26 @@
 
   function renderSkills(s) {
     const groups = visible((C.skills || {}).groups);
-    if (!groups.length) return '';
+    if (!groups.length && !ED.on) return '';
     return `<section class="section skills-section" id="${esc(s.id)}"><div class="container">
       ${sectionHeader(s)}
-      <div class="skills-grid" data-animate>
-        ${groups.map((g) => `<div class="skill-group glass-card">
+      <div class="skills-grid" data-animate${la('skills')}>
+        ${groups.map((g) => `<div class="skill-group glass-card"${ia('skills', g)}>
           <div class="skill-group-header">
             <div class="skill-group-icon" style="background:${soft(g.color)}">${isEmoji(g.icon) ? `<span class="emoji-icon">${esc(g.icon)}</span>` : icon(g.icon, 20, { color: colorHex(g.color) })}</div>
-            <h3 class="skill-group-title">${esc(t(g.title))}</h3>
+            <h3 class="skill-group-title"${ea(g, 'title')}>${esc(t(g.title))}</h3>
           </div>
-          <div class="skill-pills">${(g.items || []).map((x) => `<span class="skill-pill">${esc(t(x))}</span>`).join('')}</div>
+          <div class="skill-pills">${(g.items || []).map((x, xi) => `<span class="skill-pill"${ea(g.items, xi)}>${esc(t(x))}</span>`).join('')}</div>
         </div>`).join('')}
       </div>
     </div></section>`;
   }
 
-  function contactItem(href, iconName, color, label, value, ext) {
+  function contactItem(href, iconName, color, label, value, ext, attr) {
     const inner = `<div class="contact-icon" style="background:${soft(color)}">${icon(iconName, 20, { color: colorHex(color) })}</div>
       <div><span class="contact-label">${esc(label)}</span><span class="contact-value">${esc(value)}</span></div>`;
-    if (!href) return `<div class="contact-item no-hover">${inner}</div>`;
-    return `<a href="${esc(href)}" class="contact-item"${ext ? ' target="_blank" rel="noopener"' : ''}>${inner}
+    if (!href) return `<div class="contact-item no-hover"${attr || ''}>${inner}</div>`;
+    return `<a href="${esc(href)}" class="contact-item"${ext ? ' target="_blank" rel="noopener"' : ''}${attr || ''}>${inner}
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="contact-arrow" aria-hidden="true"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg></a>`;
   }
 
@@ -333,13 +343,13 @@
     const items = [
       p.email ? contactItem('mailto:' + p.email, 'mail', 'blue', 'Email', p.email) : '',
       p.phone ? contactItem(intl ? 'tel:+' + intl : 'tel:' + p.phone, 'phone', 'green', u('phone'), p.phone) : '',
-      ...visible(C.socials).filter((x) => x.showInContact).map((x) => contactItem(safeUrl(x.url), x.icon, x.color || 'purple', x.label, x.value || x.url, true)),
+      ...visible(C.socials).filter((x) => x.showInContact).map((x) => contactItem(safeUrl(x.url), x.icon, x.color || 'purple', x.label, x.value || x.url, true, ia('socials', x))),
       p.location ? contactItem('', 'pin', 'orange', u('location'), p.location) : '',
     ].join('');
     const mode = contactMode();
     const max = mode === 'email' ? 2000 : 500;
     const form = ct.formEnabled !== false && mode ? `<form class="contact-form glass-card" id="contactForm" data-mode="${mode}" novalidate>
-        <h3 class="form-title">${esc(t(ct.formTitle))}</h3>
+        <h3 class="form-title"${ea(ct, 'formTitle')}>${esc(t(ct.formTitle))}</h3>
         <div class="form-row">
           <div class="form-group"><label for="name">${esc(u('name'))}</label><input type="text" id="name" name="name" placeholder="${esc(u('namePh'))}" autocomplete="name" required /><span class="field-error" data-err="errName"></span></div>
           <div class="form-group"><label for="email">${esc(u('email'))}</label><input type="email" id="email" name="email" placeholder="${esc(u('emailPh'))}" autocomplete="email" required /><span class="field-error" data-err="errEmail"></span></div>
@@ -356,29 +366,29 @@
     return `<section class="section contact-section" id="${esc(s.id)}"><div class="container">
       ${sectionHeader(s)}
       <div class="contact-grid${form ? '' : ' no-form'}" data-animate>
-        <div class="contact-info"><div class="contact-card glass-card">${items}</div></div>
+        <div class="contact-info"><div class="contact-card glass-card"${la('socials')}>${items}</div></div>
         ${form}
       </div>
     </div></section>`;
   }
 
-  function customItem(it, layout) {
+  function customItem(it, layout, key) {
     const link = safeUrl(it.link);
     const media = it.image
       ? `<div class="custom-media"><img src="${esc(img(it.image))}" alt="${esc(t(it.title))}" loading="lazy" decoding="async" /></div>`
       : (it.icon ? `<div class="custom-icon" style="background:${soft(it.color)};color:${colorHex(it.color)}">${isEmoji(it.icon) ? `<span class="emoji-icon">${esc(it.icon)}</span>` : icon(it.icon, 22)}</div>` : '');
     if (layout === 'gallery') {
       const tag = link ? 'a' : 'figure';
-      return `<${tag} class="gallery-item glass-card"${link ? ` href="${esc(link)}" target="_blank" rel="noopener"` : ''}>
+      return `<${tag} class="gallery-item glass-card"${link ? ` href="${esc(link)}" target="_blank" rel="noopener"` : ''}${ia(key, it)}>
         ${it.image ? `<img src="${esc(img(it.image))}" alt="${esc(t(it.title))}" loading="lazy" decoding="async" />` : `<div class="gallery-ph">${icon('image', 32)}</div>`}
-        ${t(it.title) || t(it.desc) ? `<figcaption><strong>${esc(t(it.title))}</strong>${t(it.desc) ? `<span>${esc(t(it.desc))}</span>` : ''}</figcaption>` : ''}
+        ${t(it.title) || t(it.desc) ? `<figcaption><strong${ea(it, 'title')}>${esc(t(it.title))}</strong>${t(it.desc) ? `<span>${esc(t(it.desc))}</span>` : ''}</figcaption>` : ''}
       </${tag}>`;
     }
-    return `<article class="custom-card glass-card${layout === 'list' ? ' is-row' : ''}">
+    return `<article class="custom-card glass-card${layout === 'list' ? ' is-row' : ''}"${ia(key, it)}>
       ${media}
       <div class="custom-body">
-        ${it.date || t(it.subtitle) ? `<div class="project-meta">${t(it.subtitle) ? `<span class="badge-mini ${colorKey(it.color)}">${esc(t(it.subtitle))}</span>` : ''}${it.date ? `<span class="badge-mini">${esc(it.date)}</span>` : ''}</div>` : ''}
-        <h3 class="custom-title">${esc(t(it.title))}</h3>
+        ${it.date || t(it.subtitle) ? `<div class="project-meta">${t(it.subtitle) ? `<span class="badge-mini ${colorKey(it.color)}"${ea(it, 'subtitle')}>${esc(t(it.subtitle))}</span>` : ''}${it.date ? `<span class="badge-mini"${ea(it, 'date')}>${esc(it.date)}</span>` : ''}</div>` : ''}
+        <h3 class="custom-title"${ea(it, 'title')}>${esc(t(it.title))}</h3>
         ${t(it.desc) ? `<p class="custom-desc">${rich(it.desc)}</p>` : ''}
         ${(it.tags || []).length ? `<div class="project-tech">${tagsHtml(it.tags)}</div>` : ''}
         ${link ? `<a class="cert-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(t(it.linkLabel) || u('visit'))} ${icon('external', 13)}</a>` : ''}
@@ -393,11 +403,12 @@
     let body = '';
     const paragraphs = (s.body || []).filter((p) => t(p));
     if (paragraphs.length) body += `<div class="custom-text" data-animate>${paragraphs.map((p) => `<p>${rich(p)}</p>`).join('')}</div>`;
-    if (items.length) {
-      if (layout === 'timeline') body += `<div class="timeline custom-timeline" data-animate>${items.map((i) => timelineItem({ ...i, role: i.title, period: i.date, org: t(i.subtitle) }, { detail: false })).join('')}</div>`;
-      else body += `<div class="custom-grid layout-${esc(layout)}" style="--cols:${layout === 'list' ? 1 : cols}" data-animate>${items.map((i) => customItem(i, layout)).join('')}</div>`;
+    const key = 'custom:' + s.id;
+    if (items.length || (ED.on && layout !== 'text')) {
+      if (layout === 'timeline') body += `<div class="timeline custom-timeline" data-animate${la(key)}>${items.map((i) => timelineItem({ ...i, role: i.title, period: i.date, org: t(i.subtitle) }, { detail: false, key, src: i })).join('')}</div>`;
+      else body += `<div class="custom-grid layout-${esc(layout)}" style="--cols:${layout === 'list' ? 1 : cols}" data-animate${la(key)}>${items.map((i) => customItem(i, layout, key)).join('')}</div>`;
     }
-    if (!body) return '';
+    if (!body && !ED.on) return '';
     return `<section class="section custom-section" id="${esc(s.id)}"><div class="container">${sectionHeader(s)}${body}</div></section>`;
   }
 
@@ -412,7 +423,7 @@
     $('#footer').innerHTML = `<div class="container footer-inner">
       <div class="footer-left">
         <p class="footer-name">${esc(p.fullName)}</p>
-        <p class="footer-tagline">${esc(t(f.tagline))}</p>
+        <p class="footer-tagline"${ea(f, 'tagline')}>${esc(t(f.tagline))}</p>
         <p class="footer-copy" id="footerCopy">${esc(copy)}</p>
       </div>
       <div class="footer-links">${links.map((l) => `<a href="${esc(safeUrl(l.url))}" class="footer-link"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${icon(l.icon, 14)}<span>${esc(l.label)}</span></a>`).join('')}</div>
@@ -421,7 +432,7 @@
 
   function renderNav() {
     const p = C.profile || {};
-    const secs = activeSections().filter((s) => t(s.nav) && s.showInNav !== false);
+    const secs = activeSections().filter((s) => s.visible !== false && t(s.nav) && s.showInNav !== false);
     $('#navLinks').innerHTML = secs.map((s) => `<a href="#${esc(s.id)}" class="nav-link" data-section="${esc(s.id)}">${esc(t(s.nav))}</a>`).join('');
     $('#navAvatar').src = img(p.photo) || 'profile.png';
     $('#navAvatar').alt = p.displayName || '';
@@ -451,6 +462,10 @@
     const st = C.settings || {}, p = C.profile || {};
     document.documentElement.lang = lang;
     if (st.metaTitle) document.title = st.metaTitle;
+    const fav = img(st.favicon) || 'favicon.png';
+    const favType = /\.svg(\?|$)/i.test(fav) ? 'image/svg+xml' : /\.ico(\?|$)/i.test(fav) ? 'image/x-icon' : 'image/png';
+    ['#favicon', '#appleIcon'].forEach((sel) => { const l = $(sel); if (l && l.getAttribute('href') !== fav) l.setAttribute('href', fav); });
+    const fl = $('#favicon'); if (fl) fl.setAttribute('type', favType);
     const desc = t(st.metaDescription);
     const setMeta = (sel, val) => { const m = $(sel); if (m && val) m.setAttribute('content', val); };
     setMeta('meta[name="description"]', desc);
@@ -480,8 +495,12 @@
     const saved = {};
     $$('#contactForm input, #contactForm textarea').forEach((el) => { saved[el.id] = el.value; });
 
+    ED.reg = [];
     renderNav();
-    $('#app').innerHTML = activeSections().map((s) => RENDERERS[s.type](s)).join('');
+    $('#app').innerHTML = activeSections().map((s) => {
+      const html = RENDERERS[s.type](s);
+      return ED.on ? html.replace('<section ', `<section data-sec="${esc(s.id)}"${s.visible === false ? ' data-hidden="1"' : ''} `) : html;
+    }).join('');
     renderFooter();
     updateMeta();
 
@@ -502,6 +521,7 @@
     observeStats();
     updateActiveNav();
     state.first = false;
+    if (ED.on && ED.after) ED.after();
   }
 
   // ------------------------------------------------------------
@@ -600,7 +620,7 @@
     $$('.btn-view-details').forEach((b) => b.addEventListener('click', () => openProjectModal(b.dataset.project, b)));
     $$('.btn-view-exp[data-exp]').forEach((b) => b.addEventListener('click', () => openExpModal(b.dataset.exp, b)));
 
-    if (canHover && !reduceMotion) {
+    if (canHover && !reduceMotion && !ED.on) {
       $$('.timeline-content, .hero-card').forEach((card) => {
         card.addEventListener('mousemove', (e) => {
           const r = card.getBoundingClientRect();
@@ -892,7 +912,7 @@
     const m = $('meta[name="theme-color"]');
     if (m) m.setAttribute('content', theme === 'dark' ? '#060b14' : '#fafbff');
   }
-  setTheme(localStorage.getItem('portfolio-theme') || (C.settings && C.settings.defaultTheme) || 'dark', false);
+  setTheme(localStorage.getItem('portfolio-theme') || (C.settings && C.settings.defaultTheme) || 'light', false);
   $('#themeToggle').addEventListener('click', () => setTheme(document.body.classList.contains('dark') ? 'light' : 'dark', true));
 
   // ------------------------------------------------------------
@@ -1019,16 +1039,47 @@
       document.body.appendChild(bar);
       document.body.classList.add('has-preview-bar');
     }
-    if (signedIn) {
-      const a = document.createElement('a');
-      a.href = 'admin/';
-      a.className = 'admin-fab';
-      a.title = 'Admin';
-      a.setAttribute('aria-label', 'Admin');
-      a.innerHTML = icon('pen', 16) + '<span>Admin</span>';
-      document.body.appendChild(a);
+    if (signedIn && !isPreview) {
+      const wrap = document.createElement('div');
+      wrap.className = 'admin-fab-wrap';
+      wrap.innerHTML = `<div class="admin-fab-menu" hidden>
+          <button type="button" data-act="edit">${icon('pen', 15)} Edit langsung di halaman</button>
+          <a href="admin/">${icon('settings', 15)} Buka panel admin</a>
+        </div>
+        <button type="button" class="admin-fab" aria-expanded="false" aria-label="Admin">${icon('pen', 16)}<span>Admin</span></button>`;
+      document.body.appendChild(wrap);
+      const fab = wrap.querySelector('.admin-fab'), menu = wrap.querySelector('.admin-fab-menu');
+      fab.addEventListener('click', () => { menu.hidden = !menu.hidden; fab.setAttribute('aria-expanded', String(!menu.hidden)); });
+      wrap.querySelector('[data-act="edit"]').addEventListener('click', () => { menu.hidden = true; startInlineEdit(); });
+      document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) { menu.hidden = true; fab.setAttribute('aria-expanded', 'false'); } });
+      if (params.get('edit') === '1') startInlineEdit();
     }
   }
+
+  let inlineLoading = false;
+  function startInlineEdit() {
+    if (ED.on || inlineLoading) return;
+    inlineLoading = true;
+    const sc = document.createElement('script');
+    sc.src = 'inline-edit.js?v=' + Date.now();
+    sc.onerror = () => { inlineLoading = false; alert('Modul edit gagal dimuat.'); };
+    sc.onload = () => { inlineLoading = false; };
+    document.body.appendChild(sc);
+  }
+
+  // API for inline-edit.js
+  window.PortfolioSite = {
+    ED,
+    get content() { return C; },
+    get lang() { return lang; },
+    render: () => render(),
+    enterEdit(content, after) {
+      C = content; ED.on = true; ED.after = after; statsDone = true;
+      document.body.classList.add('ie-on');
+      render();
+    },
+    setContent(content) { C = content; render(); },
+  };
 
   // Live preview: re-render when the admin tab saves a new draft
   if (isPreview) {

@@ -1,0 +1,119 @@
+/* Inline editing on the public site (only loaded for signed-in admins). */
+.pa { --ie-accent: #3b82f6; --ie-grad: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%); }
+body.ie-on { padding-bottom: 76px; }
+body.ie-on .admin-fab, body.ie-on .preview-bar { display: none !important; }
+body.ie-on .preloader { display: none !important; }
+
+/* editable text */
+body.ie-on [data-ed] { outline: 1px dashed transparent; outline-offset: 3px; border-radius: 4px; cursor: text; transition: outline-color .15s, background-color .15s; }
+body.ie-on [data-ed]:hover { outline-color: rgba(59, 130, 246, .55); }
+body.ie-on [data-ed]:focus { outline: 2px solid #3b82f6; background: rgba(59, 130, 246, .07); }
+body.ie-on [data-ed]:empty::before { content: '(kosong – ketik di sini)'; opacity: .45; font-style: italic; }
+body.ie-on .gradient-text[data-ed]:focus { -webkit-text-fill-color: currentColor; }
+
+/* items */
+body.ie-on [data-item] { position: relative; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
+body.ie-on [data-item]:hover, body.ie-on [data-item]:focus-within { outline-color: rgba(59, 130, 246, .55); }
+body.ie-on [data-hidden] { opacity: .45; }
+body.ie-on [data-hidden]::after {
+  content: 'Tersembunyi'; position: absolute; left: 8px; top: 8px; z-index: 31;
+  font: 600 10.5px/1 Inter, system-ui, sans-serif; color: #fff; background: #475467; padding: 4px 8px; border-radius: 99px;
+}
+body.ie-on .timeline-content, body.ie-on .hero-card { transform: none !important; }
+
+.ie-bar {
+  position: absolute; top: 10px; right: 10px; z-index: 40; display: flex; gap: 2px; padding: 3px;
+  background: #fff; border: 1px solid #d0d5dd; border-radius: 10px; box-shadow: 0 6px 16px rgba(16, 24, 40, .16);
+  opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity .15s, transform .15s;
+}
+.timeline-item > .ie-bar, .stat > .ie-bar, .contact-item > .ie-bar { top: -18px; }
+.timeline-item > .ie-bar { right: 0; }
+[data-item]:hover > .ie-bar, [data-item]:focus-within > .ie-bar, .ie-bar:focus-within { opacity: 1; pointer-events: auto; transform: none; }
+@media (hover: none) { .ie-bar { opacity: 1; pointer-events: auto; transform: none; } }
+.ie-bar button, .ie-sec-bar button, .ie-toolbar button, .ie-toolbar a {
+  font: 600 12.5px/1 Inter, system-ui, sans-serif; color: #344054; background: transparent; border: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 7px; white-space: nowrap; text-decoration: none;
+}
+.ie-bar button { width: 28px; height: 28px; }
+.ie-bar button:hover, .ie-sec-bar button:hover, .ie-bar button:focus-visible, .ie-sec-bar button:focus-visible { background: rgba(59, 130, 246, .12); color: #3b82f6; outline: none; }
+.ie-bar button svg, .ie-sec-bar button svg, .ie-toolbar svg { flex-shrink: 0; }
+.ie-bar button.danger:hover, .ie-sec-bar button.danger:hover { background: #fef3f2; color: #d92d20; }
+.ie-bar button:disabled { opacity: .3; cursor: default; background: transparent; color: #344054; }
+
+/* add buttons */
+.ie-add {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; width: 100%;
+  border: 2px dashed rgba(59, 130, 246, .45); border-radius: 16px; background: rgba(59, 130, 246, .05);
+  color: #3b82f6; font: 600 14px/1.2 Inter, system-ui, sans-serif; cursor: pointer; padding: 14px; transition: background .15s, border-color .15s;
+}
+.ie-add:hover { background: rgba(59, 130, 246, .12); border-color: #3b82f6; }
+.projects-grid > .ie-add, .certs-grid > .ie-add, .skills-grid > .ie-add, .about-cards > .ie-add, .custom-grid > .ie-add { min-height: 140px; }
+.hero-stats > .ie-add { width: auto; min-height: 44px; padding: 8px 14px; border-radius: 12px; font-size: 13px; }
+.timeline > .ie-add { margin-top: 8px; }
+.contact-card > .ie-add { min-height: 44px; margin-top: 6px; border-radius: 12px; }
+
+/* section toolbar */
+body.ie-on #app > section { position: relative; }
+body.ie-on #app > section[data-hidden]::after { content: 'Bagian tersembunyi'; top: 4px; left: 50%; transform: translateX(-50%); }
+.ie-sec-bar {
+  position: absolute; top: 24px; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 24px); z-index: 45;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 4px;
+  background: #fff; border: 1px solid #d0d5dd; border-radius: 12px; box-shadow: 0 8px 20px rgba(16, 24, 40, .14);
+}
+.ie-sec-bar .ie-sec-name { font: 700 11px/1 Inter, system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #667085; padding: 0 8px; }
+.ie-sec-bar button { height: 30px; padding: 0 9px; }
+.ie-sec-bar .sep { width: 1px; height: 20px; background: #e4e7ec; margin: 0 2px; }
+body.ie-on .hero .ie-sec-bar { top: 92px; }
+body.ie-on .section { padding-top: 150px; }
+body.ie-on .hero.section { padding-top: 170px; }
+.ie-footer-bar { position: relative; top: 0; left: 0; right: 0; margin: 0 auto 18px; }
+
+/* bottom toolbar */
+.ie-toolbar {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9000;
+  display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; max-width: calc(100vw - 24px); overflow-x: auto;
+  background: #101828; color: #fff; border-radius: 14px; box-shadow: 0 16px 40px rgba(16, 24, 40, .35);
+}
+.ie-toolbar .ie-state { display: inline-flex; align-items: center; gap: 7px; font: 600 12.5px/1.2 Inter, system-ui, sans-serif; white-space: nowrap; padding-right: 6px; }
+.ie-toolbar .ie-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #47cd89; flex-shrink: 0; }
+.ie-toolbar .ie-state.dirty::before { background: #fdb022; }
+.ie-toolbar .ie-state.busy::before { background: #5b8def; }
+.ie-toolbar .ie-lang { font: 600 11px/1 Inter, system-ui, sans-serif; color: #98a2b3; white-space: nowrap; padding-right: 4px; }
+.ie-toolbar button, .ie-toolbar a { color: #e4e7ec; height: 34px; padding: 0 11px; }
+.ie-toolbar button:hover, .ie-toolbar a:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.ie-toolbar .primary { background: var(--ie-grad); color: #fff; }
+.ie-toolbar .primary:hover { background: var(--ie-grad); filter: brightness(1.1); color: #fff; }
+.ie-toolbar .primary:disabled { background: #344054; color: #98a2b3; cursor: default; }
+.ie-toolbar .danger { color: #fda29b; }
+.ie-toolbar [hidden] { display: none; }
+@media (max-width: 720px) {
+  body.ie-on { padding-bottom: 120px; }
+  .ie-toolbar { left: 8px; right: 8px; transform: none; bottom: 8px; flex-wrap: wrap; justify-content: space-between; overflow: visible; padding: 8px; gap: 4px; }
+  .ie-toolbar .ie-state { flex-basis: 100%; padding: 2px 4px 4px; }
+  .ie-toolbar .ie-lang, .ie-toolbar .lbl { display: none; }
+  .ie-toolbar .primary .lbl, .ie-toolbar .danger .lbl { display: inline; }
+  .ie-toolbar button, .ie-toolbar a { padding: 0 10px; }
+  .ie-sec-bar .ie-sec-name { display: none; }
+  .pa.toasts { bottom: 128px; }
+}
+
+/* toasts on the site */
+.pa.toasts { z-index: 10000; bottom: 84px; }
+.pa .form-desc { margin-bottom: 14px; font-size: 13px; }
+.pa .collection { box-shadow: none; border: 0; padding: 0; }
+
+/* keep site styles with the same class names from leaking into admin UI */
+.pa.modal-ov { z-index: 9500; }
+.pa .toast { position: static; inset: auto; display: block; max-width: none; opacity: 1; transform: none; pointer-events: auto; border: 0; z-index: auto; }
+.pa .toast.out { opacity: 0; transform: translateY(6px); }
+.pa .chip { border: 0; box-shadow: none; transform: none; }
+.pa .btn { border-radius: 8px; transform: none; }
+.pa .btn:hover { transform: none; }
+.pa ul, .pa ol { list-style: revert; }
+.pa .items, .pa .checks { list-style: none; }
+.pa .tag { all: revert; }
+.pa.modal-ov, .pa.toasts { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--text); }
+.pa [hidden] { display: none !important; }
+
+.pa .btn.primary { background: var(--ie-grad); border-color: transparent; color: #fff; }
+.pa .btn.primary:hover:not(:disabled) { background: var(--ie-grad); filter: brightness(1.08); }

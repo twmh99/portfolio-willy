@@ -10,8 +10,9 @@ window.PORTFOLIO_CONTENT = {
       "id": "Portofolio Theofilus Willy Marojahan Hgl – mahasiswa Sistem Informasi, UI/UX designer, web developer, dan pemimpin dengan pengalaman di perbankan digital, analitik data, dan manajemen proyek."
     },
     "ogImage": "profile.png",
+    "favicon": "favicon.png",
     "defaultLang": "en",
-    "defaultTheme": "dark",
+    "defaultTheme": "light",
     "showPreloader": true,
     "showCursorGlow": true
   },
@@ -88,6 +89,17 @@ window.PORTFOLIO_CONTENT = {
       "showInFooter": true
     },
     {
+      "id": "instagram",
+      "label": "Instagram",
+      "value": "@willyhutagalung99",
+      "url": "https://www.instagram.com/willyhutagalung99/",
+      "icon": "instagram",
+      "color": "pink",
+      "showInHero": true,
+      "showInContact": true,
+      "showInFooter": true
+    },
+    {
       "id": "github",
       "label": "GitHub",
       "value": "twmh99",
@@ -95,17 +107,6 @@ window.PORTFOLIO_CONTENT = {
       "icon": "github",
       "color": "blue",
       "showInHero": true,
-      "showInContact": false,
-      "showInFooter": true
-    },
-    {
-      "id": "site",
-      "label": "Live Site",
-      "value": "willyhutagalung99.vercel.app",
-      "url": "https://willyhutagalung99.vercel.app/",
-      "icon": "globe",
-      "color": "green",
-      "showInHero": false,
       "showInContact": false,
       "showInFooter": true
     }
