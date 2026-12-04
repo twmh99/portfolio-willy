@@ -3063,3 +3063,233 @@ body.has-preview-bar .back-to-top { bottom: 96px; }
   body.has-preview-bar .back-to-top { bottom: 84px; }
   body.has-preview-bar footer { padding-bottom: 96px; }
 }
+
+/* ==============================
+   REFINEMENTS (spacing, hero status, nav stability, menu, search)
+   ============================== */
+/* gradient fills under a transparent border: paint from the border box so the gradient doesn't repeat at the edges */
+.nav-link.active, .exp-tab.active, .proj-filter.active, .btn-primary, .back-to-top, .profile-link-btn:hover, .mm-link.active .mm-ic, .preview-bar .pv-btn {
+  background-origin: border-box; background-clip: border-box;
+}
+.nav-link.active { border-color: transparent; box-shadow: 0 2px 10px rgba(99, 102, 241, .28); }
+
+/* hero status line: quiet text, no capsule */
+.hero-status {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 4px;
+  font-size: .9rem; font-weight: 500; color: var(--text-secondary); letter-spacing: 0;
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+.status-sep { width: 1px; height: 14px; background: var(--border-hover); }
+.status-loc { color: var(--text-muted); }
+
+/* language switch & CTA keep a fixed width, so toggling EN/ID never moves the navbar */
+.btn-lang { width: 76px; justify-content: center; padding: 0; }
+#langLabel { display: inline-block; width: 2.2ch; text-align: center; }
+.nav-actions .nav-cta { min-width: 142px; justify-content: center; }
+
+/* phones: header-to-content spacing that matches the rest of the page */
+@media (max-width: 768px) {
+  .hero.section { padding-top: 92px; }
+  .hero-status { font-size: .85rem; margin-bottom: 2px; }
+}
+
+/* mobile menu: full-width panel on phones, quieter rows */
+.mm-nav { padding-top: 14px; gap: 2px; }
+.mm-link { padding: 12px; }
+.mm-link.active { background: var(--accent-blue-soft); color: var(--text-primary); }
+@media (max-width: 480px) {
+  .mobile-menu { width: 100%; border-left: 0; box-shadow: none; }
+}
+
+/* search: same panel language as the menu */
+.search-header { border-bottom: 1px solid var(--border-color); }
+.search-item { padding: 12px; }
+@media (max-width: 600px) {
+  .search-overlay { padding: 0; align-items: stretch; background: var(--bg-primary); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .search-modal { width: 100%; max-width: none; height: 100%; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; transform: none !important; }
+  .search-header { padding: 18px 18px 14px; padding-top: calc(18px + env(safe-area-inset-top)); }
+  .search-results { flex: 1; max-height: none; padding: 12px 18px 24px; }
+}
+
+/* navbar = 3 fixed columns: identity | centred links | actions.
+   The actions column never moves (e.g. when switching EN/ID), the links adapt to the space. */
+@media (min-width: 1025px) {
+  .nav-inner { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+  .nav-logo { min-width: 0; }
+  .nav-links { justify-self: center; max-width: 100%; }
+  .nav-actions { justify-self: end; }
+}
+@media (min-width: 1025px) and (max-width: 1360px) {
+  .nav-link { padding-left: 11px; padding-right: 11px; }
+  .nav-title { display: none; }
+}
+@media (min-width: 1025px) and (max-width: 1180px) {
+  .nav-link { padding-left: 8px; padding-right: 8px; font-size: .8rem; }
+  .nav-actions .nav-cta { min-width: 0; padding: 0 14px; }
+}
+
+@media (max-width: 480px) { .status-sep, .status-loc { display: none; } }
+
+/* ==============================
+   MENU + SEARCH = the same card dropping below the navbar
+   (navbar stays visible; ☰ turns into ✕)
+   ============================== */
+:root { --nav-h: 76px; }
+.mm-backdrop { z-index: 90; }
+.mobile-menu {
+  top: calc(var(--nav-h) + 8px); right: 12px; left: auto; bottom: auto; z-index: 95;
+  width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - var(--nav-h) - 20px); overflow-y: auto;
+  padding: 10px; border-radius: 20px; border: 1px solid var(--border-color);
+  background: var(--bg-primary); box-shadow: 0 24px 60px rgba(15, 23, 42, .22);
+  transform: translateY(-10px) scale(.98); transform-origin: top right; opacity: 0; visibility: hidden;
+  transition: transform .24s cubic-bezier(.32, .72, 0, 1), opacity .2s ease, visibility 0s linear .24s;
+}
+.mobile-menu.open { transform: none; opacity: 1; visibility: visible; transition: transform .24s cubic-bezier(.32, .72, 0, 1), opacity .2s ease; }
+body.dark .mobile-menu { box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
+@media (max-width: 480px) { .mobile-menu { width: auto; left: 12px; } }
+.mm-nav { padding: 0; gap: 2px; flex: none; overflow: visible; }
+.mm-link { padding: 8px 10px; min-height: 52px; border-radius: 14px; }
+.mm-foot { margin-top: 8px; padding: 12px 6px 4px; gap: 12px; }
+.mm-cta { height: 46px; }
+.mobile-menu.open .mm-link { animation-duration: .3s; animation-delay: calc(var(--i) * 25ms); }
+/* desktop: the drawer only exists when the navbar had to collapse */
+@media (min-width: 1025px) { body:not(.nav-collapse) .mobile-menu, body:not(.nav-collapse) .mm-backdrop { display: none; } }
+.navbar { z-index: 100; }
+
+/* ☰ → ✕ */
+.hamburger span { transition: transform .25s ease, opacity .2s ease; transform-origin: center; }
+.hamburger[aria-expanded="true"] span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.hamburger[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+.hamburger[aria-expanded="true"] span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+/* search card: same position, width and radius as the menu card, on every screen size */
+.search-overlay { z-index: 95; padding: calc(var(--nav-h) + 8px) 12px 12px; align-items: flex-start; background: rgba(6, 11, 20, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.search-modal { width: min(620px, 100%) !important; height: auto !important; max-height: calc(100dvh - var(--nav-h) - 20px); display: flex; flex-direction: column;
+  border: 1px solid var(--border-color) !important; border-radius: 20px !important; box-shadow: 0 24px 60px rgba(15, 23, 42, .22) !important; overflow: hidden; }
+.search-header { padding: 12px 12px 12px 18px !important; }
+.search-results { flex: 1; min-height: 0; max-height: none !important; padding: 8px !important; }
+@media (max-width: 600px) {
+  .search-overlay { background: rgba(6, 11, 20, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+}
+
+/* desktop navbar that had to adapt */
+body.nav-tight .nav-title { display: none; }
+body.nav-tight .nav-link { padding-left: 9px; padding-right: 9px; font-size: .82rem; }
+body.nav-collapse .nav-links { display: none; }
+body.nav-collapse .hamburger { display: flex; }
+
+/* ==============================
+   PHONE LAYOUT CONSISTENCY
+   every block uses the same 20px gutters, same radius and padding
+   ============================== */
+@media (max-width: 768px) {
+  /* profile card spans the content width like every other card */
+  .hero-visual { width: 100%; justify-content: stretch; }
+  .hero-card { max-width: none; width: 100%; padding: 32px 20px 24px; }
+  /* experience: no side rail on phones, cards align with the rest */
+  .timeline { padding-left: 0 !important; }
+  .timeline::before, .timeline-dot { display: none !important; }
+  .timeline-item { padding-left: 0 !important; margin-left: 0 !important; }
+  /* stats fill the row evenly whatever their count */
+  .hero-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 16px 12px; width: 100%; }
+  .hero-stats .stat { min-width: 0; }
+  .stat-num { font-size: 1.5rem; }
+  .stat-label { font-size: .66rem; line-height: 1.3; }
+  /* one rhythm for cards */
+  .glass-card, .contact-form, .contact-card { border-radius: 18px; }
+  .about-card, .cert-card, .skill-group, .timeline-content, .custom-body { padding: 20px; }
+  .project-body { padding: 18px 20px 20px; }
+  .section-title { font-size: clamp(1.7rem, 7vw, 2.1rem); }
+  .section-subtitle { font-size: .95rem; }
+  .about-desc { font-size: .95rem; }
+}
+@media (min-width: 769px) and (max-width: 1024px) {
+  .hero-card { max-width: 440px; }
+}
+
+/* desktop hero: profile card sits on the right content edge, mirroring the text on the left */
+@media (min-width: 1025px) { .hero-visual { justify-content: flex-end; } }
+
+/* stats on phones: 2×2 for four numbers, one row for three */
+@media (max-width: 768px) {
+  .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-stats:has(.stat ~ .stat ~ .stat):not(:has(.stat ~ .stat ~ .stat ~ .stat)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* desktop hero title: big, but sized so a line like "Mengubah ide menjadi" stays on one line */
+@media (min-width: 1025px) {
+  .hero-title { font-size: clamp(2.6rem, 3.8vw, 3.35rem); line-height: 1.08; letter-spacing: -0.02em; }
+}
+
+/* ==============================
+   NAVBAR v3: subtitle always visible (EN & ID), links never clipped
+   ============================== */
+@media (min-width: 1025px) {
+  .navbar .container.nav-inner { max-width: 1320px; }
+  .nav-title, body.nav-tight .nav-title { display: block; white-space: nowrap; }
+  .nav-brand { min-width: 0; }
+  .nav-name { white-space: nowrap; }
+  /* the pill hugs its links exactly; overflow is detected and handled in JS (fitNav) */
+  .nav-links { width: max-content; max-width: none; flex-shrink: 0; overflow: visible; }
+  .nav-link { white-space: nowrap; }
+  .btn-lang { width: 68px; }
+  .nav-actions .nav-cta { min-width: 132px; padding: 0 16px; }
+  body.nav-tight .nav-link { padding-left: 10px; padding-right: 10px; font-size: .84rem; }
+  body.nav-tight .nav-links { gap: 2px; }
+}
+
+/* profile card: the role badge stays on one line */
+@media (min-width: 1025px) { .hero-card { max-width: 360px; } }
+.profile-role {
+  display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: .76rem; padding: 5px 14px; letter-spacing: 0;
+}
+@media (min-width: 1025px) { .hero-card { padding: 36px 26px 28px; } }
+
+/* ==============================
+   PROFILE CARD: slimmer, portrait proportions
+   ============================== */
+@media (min-width: 1025px) {
+  .hero-card { max-width: 318px; padding: 34px 24px 26px; gap: 16px; }
+  .float-1 { top: -14px; right: -34px; }
+  .float-2 { bottom: auto; top: 15%; left: -46px; }
+}
+.profile-name { text-wrap: balance; line-height: 1.2; font-size: 1.3rem; }
+.profile-role { font-size: .74rem; padding: 5px 12px; }
+.profile-tags { gap: 6px; }
+
+/* ==============================
+   PROFILE CARD v3: same slim card on desktop and phones,
+   badges on opposite corners (top-right / bottom-left)
+   ============================== */
+@media (min-width: 1025px) {
+  .float-1 { top: -14px; right: -34px; }
+  .float-2 { top: auto; bottom: -14px; left: -34px; }
+}
+@media (max-width: 1024px) {
+  .hero-visual { width: 100%; justify-content: center; padding: 16px 0; }
+  .hero-card { width: 100%; max-width: 320px; padding: 34px 22px 28px; }
+  .float-1, .float-2 { display: flex; padding: 6px 11px; font-size: .72rem; gap: 5px; }
+  .float-1 { top: -14px; right: -12px; }
+  .float-2 { top: auto; bottom: -14px; left: -12px; }
+}
+
+/* phones/tablets: the profile card sits with equal space above (to the stats) and below (to the next section) */
+@media (max-width: 1024px) {
+  .hero-inner { gap: 0; }
+  .hero-content > :last-child { margin-bottom: 0; }
+  .hero-visual { padding: 0; margin-top: 44px; }
+  .hero.section { padding-bottom: 0; }
+  #app > .hero + section { padding-top: 44px; scroll-margin-top: 72px; }
+}
+
+/* phones: keep the timeline rail (line + dots), in a compact form */
+@media (max-width: 768px) {
+  .timeline { padding-left: 24px !important; }
+  .timeline::before { display: block !important; left: 7px; width: 1px; }
+  .timeline-dot { display: block !important; width: 12px; height: 12px; top: 22px; left: -22.5px; }
+  .timeline-item { padding-left: 0 !important; margin-left: 0 !important; }
+}
+
+/* hero clips only sideways (keeps the page from scrolling horizontally) so the profile card's
+   bottom badge and shadow aren't cut off at the section edge */
+.hero { overflow-x: clip; overflow-y: visible; z-index: 2; }

@@ -155,7 +155,7 @@
     return `<section class="hero section" id="${esc(s.id)}">
       <div class="container hero-inner">
         <div class="hero-content">
-          ${h.available !== false && t(h.badge) ? `<div class="badge animate-in" style="--delay:0.1s"><span class="badge-dot"></span><span${ea(h, 'badge')}>${esc(t(h.badge))}</span></div>` : ''}
+          ${h.available !== false && t(h.badge) ? `<p class="hero-status animate-in" style="--delay:0.1s"><span class="status-dot" aria-hidden="true"></span><span${ea(h, 'badge')}>${esc(t(h.badge))}</span>${p.location ? `<span class="status-sep" aria-hidden="true"></span><span class="status-loc">${esc(p.location)}</span>` : ''}</p>` : ''}
           <h1 class="hero-title animate-in" style="--delay:0.2s">
             <span${ea(h, 'title1')}>${esc(t(h.title1))}</span><br />
             <span class="gradient-text"${ea(h, 'title2')}>${esc(t(h.title2))}</span><br />
@@ -458,17 +458,9 @@
     const dark = document.body.classList.contains('dark');
     const first = activeSections()[0];
     $('#mobileMenu').innerHTML = `
-      <div class="mm-head">
-        <a href="#${esc(first ? first.id : 'home')}" class="mm-brand">
-          <img src="${esc(img(p.photo) || 'profile.png')}" alt="" width="44" height="44" />
-          <span class="mm-brand-text"><strong>${esc(p.displayName || p.fullName || '')}</strong><span>${esc(t(p.role))}</span></span>
-        </a>
-        <button type="button" class="mm-close" data-mm="close" aria-label="${esc(u('closeMenu'))}">${icon('x', 20)}</button>
-      </div>
-      <p class="mm-label">${esc(u('menu'))}</p>
       <nav class="mm-nav" aria-label="${esc(u('navigation'))}">
         ${navSections().map((s, i) => `<a href="#${esc(s.id)}" class="mm-link" data-section="${esc(s.id)}" style="--i:${i}">
-          <span class="mm-ic">${icon(SECTION_ICONS[s.type] || 'file', 18)}</span><span class="mm-text">${esc(t(s.nav))}</span><span class="mm-arrow">${icon('chevron', 16)}</span></a>`).join('')}
+          <span class="mm-ic">${icon(SECTION_ICONS[s.type] || 'file', 18)}</span><span class="mm-text">${esc(t(s.nav))}</span></a>`).join('')}
       </nav>
       <div class="mm-foot">
         ${contact ? `<a href="#${esc(contact.id)}" class="btn btn-primary btn-full mm-cta">${icon('mail', 16)}<span>${esc(u('cta'))}</span></a>` : ''}
@@ -509,7 +501,33 @@
     $('#preloaderLogo').textContent = p.initial || (p.displayName || 'W').charAt(0);
     $('#preloaderText').textContent = p.displayName || '';
     renderMobileMenu();
+    requestAnimationFrame(fitNav);
   }
+
+  /**
+   * Desktop navbar: if the links don't fit between the name and the buttons (long labels, ID language,
+   * narrow window) tighten them; if they still don't fit, fall back to the ☰ menu.
+   */
+  function fitNav() {
+    const nav = $('#navLinks'), cls = document.body.classList;
+    cls.remove('nav-tight', 'nav-collapse');
+    if (window.innerWidth <= 1024 || !nav.children.length) return;
+    const over = () => {
+      const links = nav.children, first = links[0].getBoundingClientRect(), last = links[links.length - 1].getBoundingClientRect();
+      const act = $('.nav-actions').getBoundingClientRect(), logo = $('#navLogo').getBoundingClientRect();
+      const box = nav.getBoundingClientRect();
+      return nav.scrollWidth > nav.clientWidth + 1 || last.right > box.right || box.right > act.left - 16 || box.left < logo.right + 16 || last.right > act.left - 16 || first.left < logo.right + 16;
+    };
+    if (over()) { cls.add('nav-tight'); if (over()) cls.add('nav-collapse'); }
+    if (!cls.contains('nav-collapse')) closeMenu(false);
+  }
+  let fitNavTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(fitNavTimer); fitNavTimer = setTimeout(fitNav, 120); });
+  if (document.fonts) {
+    if (document.fonts.ready) document.fonts.ready.then(() => fitNav());
+    document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitNav());
+  }
+  window.addEventListener('load', () => fitNav());
 
   function updateMeta() {
     const st = C.settings || {}, p = C.profile || {};
@@ -609,12 +627,25 @@
     if (!title) return;
     const keep = el.textContent;
     title.style.minHeight = '';
+    // keep the rotating word on one line: shrink it slightly when the longest word wouldn't fit
+    el.style.fontSize = ''; el.style.whiteSpace = 'nowrap';
+    const cursor = title.querySelector('.typewriter-cursor');
+    const avail = title.clientWidth - (cursor ? cursor.getBoundingClientRect().width : 0) - 4;
+    let widest = 0;
+    words.forEach((w) => { el.textContent = w; widest = Math.max(widest, el.getBoundingClientRect().width); });
+    if (widest > avail) {
+      const fs = parseFloat(getComputedStyle(el).fontSize), scale = avail / widest;
+      if (scale >= 0.68) el.style.fontSize = Math.floor(fs * scale) + 'px';
+      else el.style.whiteSpace = ''; // far too long: allow wrapping and reserve the height instead
+    }
     let max = 0;
     words.forEach((w) => { el.textContent = w; max = Math.max(max, title.getBoundingClientRect().height); });
     el.textContent = keep;
     if (max) title.style.minHeight = Math.ceil(max) + 'px';
   }
   let twResize = null;
+  // the reserved height must be measured with the real web font, not the fallback
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => window.dispatchEvent(new Event('resize')));
   window.addEventListener('resize', () => {
     clearTimeout(twResize);
     twResize = setTimeout(() => {
@@ -936,7 +967,7 @@
     if (target) setTimeout(() => target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }), 120);
   });
   searchInput.addEventListener('input', () => renderResults(searchInput.value));
-  $('#searchToggle').addEventListener('click', openSearch);
+  $('#searchToggle').addEventListener('click', () => { if (searchOverlay.classList.contains('open')) { closeOverlay(searchOverlay); return; } closeMenu(false); setNavHeight(); openSearch(); });
   $('#searchClose').addEventListener('click', () => closeOverlay(searchOverlay));
   searchOverlay.addEventListener('click', (e) => { if (e.target === searchOverlay) closeOverlay(searchOverlay); });
 
@@ -1047,8 +1078,10 @@
 
   const mm = $('#mobileMenu'), mmBackdrop = $('#mmBackdrop');
   const menuOpen = () => mm.classList.contains('open');
+  const setNavHeight = () => document.documentElement.style.setProperty('--nav-h', Math.round($('#navbar').getBoundingClientRect().bottom) + 'px');
   function openMenu() {
     if (menuOpen()) return;
+    setNavHeight();
     renderMobileMenu();
     updateActiveNav();
     mm.classList.add('open'); mmBackdrop.classList.add('open');
@@ -1065,7 +1098,7 @@
     document.body.classList.remove('menu-open');
     if (returnFocus !== false) hamburger.focus({ preventScroll: true });
   }
-  hamburger.addEventListener('click', openMenu);
+  hamburger.addEventListener('click', () => (menuOpen() ? closeMenu() : openMenu()));
   mmBackdrop.addEventListener('click', () => closeMenu());
   mm.addEventListener('click', (e) => {
     const b = e.target.closest('[data-mm]');
@@ -1083,7 +1116,6 @@
     if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   });
-  window.addEventListener('resize', () => { if (window.innerWidth > 1024) closeMenu(false); });
 
   // ------------------------------------------------------------
   // CURSOR GLOW (desktop only)
