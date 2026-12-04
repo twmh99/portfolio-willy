@@ -16,7 +16,7 @@
   const EMBED = !!window.PORTFOLIO_ADMIN_EMBED; // true when loaded by the public site for inline editing
   const ASSET_BASE = EMBED ? '' : '../';
 
-  const S = { mode: null, user: null, published: null, draft: null, remoteVersion: null, page: 'dashboard', publishing: false, unread: 0 };
+  const S = { mode: null, user: null, published: null, draft: null, remoteVersion: null, page: 'dashboard', publishing: false, unread: 0, pendingDeletes: [] };
 
   // ------------------------------------------------------------
   // DOM + GENERAL HELPERS
@@ -66,15 +66,16 @@
   // ------------------------------------------------------------
   // MODAL + CONFIRM
   // ------------------------------------------------------------
-  function modal({ title, body, actions, wide, onClose }) {
+  function modal({ title, body, actions, wide, sheet, onClose }) {
     const prevFocus = document.activeElement;
     const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); if (prevFocus && prevFocus.focus) prevFocus.focus(); if (onClose) onClose(); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
-    const box = h('div', { class: 'modal' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    const box = h('div', { class: 'modal' + (wide ? ' wide' : '') + (sheet ? ' sheet' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('div', { class: 'modal-head' }, h('h2', null, title), h('button', { class: 'icon-btn', 'aria-label': 'Tutup', onclick: close }, icon('x', 18))),
       h('div', { class: 'modal-body' }, body),
       actions ? h('div', { class: 'modal-foot' }, actions(close)) : null);
     const ov = h('div', { class: 'modal-ov pa', onmousedown: (e) => { if (e.target === ov) close(); } }, box);
+    ov._close = close;
     document.body.append(ov);
     document.addEventListener('keydown', onKey);
     setTimeout(() => { const f = box.querySelector('.modal-body input, .modal-body textarea, .modal-body select, .modal-foot .btn'); if (f) f.focus(); }, 30);
@@ -84,7 +85,7 @@
     return new Promise((resolve) => {
       let done = false;
       modal({
-        title, body: h('p', { class: 'muted' }, text),
+        title, sheet: true, body: h('p', { class: 'muted' }, text),
         onClose: () => { if (!done) resolve(false); },
         actions: (close) => [
           h('button', { class: 'btn', onclick: close }, 'Batal'),
@@ -108,8 +109,9 @@
   window.PORTFOLIO_ICONS.logout = { d: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>' };
   window.PORTFOLIO_ICONS.settings = { d: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' };
   window.PORTFOLIO_ICONS.list = { d: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>' };
+  window.PORTFOLIO_ICONS.more = { d: '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>' };
   window.PORTFOLIO_ICONS.save = { d: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>' };
-  const ADMIN_ONLY_ICONS = ['x', 'up', 'down', 'copy', 'trash', 'eye', 'eyeoff', 'plus', 'upload', 'home', 'menu', 'logout', 'settings', 'list', 'save'];
+  const ADMIN_ONLY_ICONS = ['more', 'x', 'up', 'down', 'copy', 'trash', 'eye', 'eyeoff', 'plus', 'upload', 'home', 'menu', 'logout', 'settings', 'list', 'save'];
 
   // ------------------------------------------------------------
   // CONTENT FILE (de)serialisation + normalisation
@@ -172,7 +174,7 @@
     clearTimeout(saveTimer);
     if (!S.draft) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ content: S.draft, baseVersion: S.remoteVersion, savedAt: new Date().toISOString() }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ content: S.draft, baseVersion: S.remoteVersion, savedAt: new Date().toISOString(), pendingDeletes: S.pendingDeletes }));
     } catch (e) {
       toast('Draft tidak bisa disimpan di browser (penyimpanan penuh). Hapus gambar lokal atau publikasikan sekarang.', 'error', 7000);
     }
@@ -254,6 +256,34 @@
       return { blob, ext: type === 'image/webp' ? 'webp' : 'jpg' };
     } finally { URL.revokeObjectURL(url); }
   }
+  /** Path inside our Storage bucket for a public URL we uploaded, or null for anything else. */
+  function storagePath(url) {
+    const m = /\/storage\/v1\/object\/public\/portfolio-media\/([^?#]+)/.exec(String(url || ''));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  /**
+   * Remove an uploaded file from the draft. The Storage object itself is deleted only after the next
+   * successful publish (the live site keeps linking to it until then; discarding the draft cancels it).
+   */
+  async function removeUploadedFile(url, what) {
+    if (!(await confirmBox('Hapus ' + (what || 'file') + '?', storagePath(url)
+      ? 'File dilepas dari draft sekarang, lalu dihapus permanen dari penyimpanan saat Anda klik Publikasikan. Klik "Buang draft" kalau berubah pikiran.'
+      : 'Link dilepas dari draft. Perubahan tampil di situs setelah Publikasikan.', 'Hapus', true))) return false;
+    if (storagePath(url) && !S.pendingDeletes.includes(url)) S.pendingDeletes.push(url);
+    return true;
+  }
+  /** After publishing: delete queued files that the published content no longer references. */
+  async function flushPendingDeletes() {
+    if (S.mode !== 'db' || !S.pendingDeletes.length) return;
+    const used = JSON.stringify(S.published);
+    const paths = S.pendingDeletes.filter((u) => !used.includes(u)).map(storagePath).filter(Boolean);
+    S.pendingDeletes = [];
+    if (!paths.length) return;
+    const { error } = await sb.storage.from(BUCKET).remove(paths);
+    if (error) toast('Konten tersimpan, tapi file lama gagal dihapus dari penyimpanan: ' + error.message, 'error', 7000);
+    else toast(paths.length === 1 ? 'File lama dihapus dari penyimpanan.' : paths.length + ' file lama dihapus dari penyimpanan.', 'ok');
+  }
+
   /** Returns the URL to store in the content (public Storage URL, or a data URL in local mode). */
   async function uploadFile(file, { image, maxW, format } = {}) {
     if (file.size > 15 * 1024 * 1024) throw new Error('File terlalu besar (maks 15 MB).');
@@ -301,7 +331,33 @@
       case 'text': case 'url': case 'email': case 'number':
         control = h('input', { id, type: f.type === 'number' ? 'number' : f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text', value: val == null ? '' : val, placeholder: f.placeholder || '', oninput: (e) => set(e.target.value) });
         if (f.upload) {
-          control = h('div', { class: 'inline' }, control, uploadButton({ accept: f.accept || '.pdf,image/*', image: false }, (path) => { control.querySelector('input').value = path; set(path); }));
+          const input = control;
+          const info = h('div', { class: 'file-info' });
+          const drawInfo = () => {
+            const v = obj[f.key];
+            info.replaceChildren();
+            if (!v) { info.hidden = true; return; }
+            info.hidden = false;
+            const name = decodeURIComponent(String(v).split(/[?#]/)[0].split('/').pop() || 'file');
+            const isLocal = String(v).startsWith('data:');
+            info.append(
+              h('span', { class: 'file-name' }, icon('file', 15), h('span', null, isLocal ? 'File lokal (belum diunggah)' : name)),
+              isLocal ? null : h('a', { class: 'btn sm', href: imgSrc(v), target: '_blank', rel: 'noopener' }, icon('external', 14), 'Lihat'),
+              h('button', { type: 'button', class: 'btn sm danger', onclick: async () => {
+                if (!(await removeUploadedFile(obj[f.key], f.fileNoun || 'file'))) return;
+                input.value = ''; set(''); drawInfo();
+                toast(S.mode === 'db' ? 'File dilepas. Klik Publikasikan untuk menghapusnya permanen.' : 'File dilepas dari draft.', 'ok', 5000);
+              } }, icon('trash', 14), 'Hapus file'));
+          };
+          input.addEventListener('input', drawInfo);
+          control = h('div', { class: 'upload-field' },
+            h('div', { class: 'inline' }, input, uploadButton({ accept: f.accept || '.pdf,image/*', image: false }, (path) => {
+              const old = obj[f.key];
+              if (old && old !== path && storagePath(old) && !S.pendingDeletes.includes(old)) S.pendingDeletes.push(old);
+              input.value = path; set(path); drawInfo();
+            })),
+            info);
+          drawInfo();
         }
         break;
       case 'textarea':
@@ -364,7 +420,11 @@
         control = h('div', { class: 'img-field' }, preview, h('div', { class: 'img-ctl' }, pathIn,
           h('div', { class: 'inline' },
             uploadButton({ accept: f.accept || 'image/*', image: true, maxW: f.maxW, format: f.format }, (p) => { pathIn.value = p.startsWith('data:') ? '(gambar lokal)' : p; set(p); showPrev(p); }),
-            h('button', { type: 'button', class: 'btn sm', onclick: () => { pathIn.value = ''; set(''); showPrev(''); } }, 'Hapus gambar'))));
+            h('button', { type: 'button', class: 'btn sm', onclick: async () => {
+              if (!obj[f.key]) return;
+              if (storagePath(obj[f.key]) && !(await removeUploadedFile(obj[f.key], 'gambar'))) return;
+              pathIn.value = ''; set(''); showPrev('');
+            } }, 'Hapus gambar'))));
         break;
       }
       case 'strings': {
@@ -755,6 +815,7 @@
       title: 'Tombol Beranda', get: (c) => c.hero, fields: [
         { key: 'ctaPrimary', type: 'group', legend: 'Tombol utama', fields: [{ key: 'label', type: 'i18n', label: 'Teks' }, { key: 'href', type: 'text', label: 'Tujuan', placeholder: '#projects atau https://…' }] },
         { key: 'ctaSecondary', type: 'group', legend: 'Tombol kedua', fields: [{ key: 'label', type: 'i18n', label: 'Teks' }, { key: 'href', type: 'text', label: 'Tujuan', placeholder: '#contact' }] },
+        { key: 'cvLabel', type: 'i18n', label: 'Teks tombol CV', placeholder: 'Download CV', help: 'Tombol muncul jika file CV diisi di Profil → Identitas.' },
       ],
     },
     profileIdentity: {
@@ -764,6 +825,7 @@
         { key: 'initial', type: 'text', label: 'Inisial (layar pemuatan)', placeholder: 'W' },
         { key: 'role', type: 'i18n', label: 'Peran singkat', placeholder: 'Student · Designer · Developer' },
         { key: 'photo', type: 'image', label: 'Foto profil', maxW: 800 },
+        { key: 'cvUrl', type: 'url', label: 'File CV (PDF)', fileNoun: 'file CV', wide: true, upload: true, accept: '.pdf,application/pdf', placeholder: 'Unggah PDF atau tempel link', help: 'Jika diisi, tombol "Download CV" muncul di Beranda dan bagian Kontak. Kosongkan untuk menyembunyikan.' },
       ],
     },
     profileContact: {
@@ -964,7 +1026,7 @@
         card('Akses admin tersembunyi', 'Tidak ada tombol admin yang terlihat oleh pengunjung.', h('ul', { class: 'steps' },
           h('li', null, 'Buka langsung ', h('code', null, '/admin'), ' di browser.'),
           h('li', null, 'Tekan ', h('kbd', null, 'Ctrl'), ' + ', h('kbd', null, 'Shift'), ' + ', h('kbd', null, 'A'), ' di halaman situs.'),
-          h('li', null, 'Di HP: ketuk teks hak cipta (©) di footer 5× dengan cepat.'),
+          h('li', null, 'Di HP atau desktop: tekan dan tahan foto profil di kiri atas sekitar 1 detik, atau ketuk foto itu 5× dengan cepat.'),
           h('li', null, 'Di perangkat yang sudah login, muncul tombol kecil "Admin" di pojok kiri bawah situs.'))),
         S.mode !== 'db' ? h('div', { class: 'notice warn' }, 'Mode lokal: perubahan tidak bisa dipublikasikan langsung. Login di menu Akun, atau ekspor file data/content.js di menu Data & Cadangan.') : null);
     },
@@ -1104,8 +1166,9 @@
           data.length ? h('ul', { class: 'items' }, data.map((m) => h('li', { class: 'item msg' + (m.status === 'new' ? ' unread' : '') },
             h('div', { class: 'thumb ph avatar' }, (m.name || '?').charAt(0).toUpperCase()),
             h('button', { type: 'button', class: 'item-main', onclick: () => openMessage(m, load) },
-              h('strong', null, m.name, h('span', { class: 'muted' }, ' · ' + m.email)),
-              h('span', { class: 'muted' }, (m.subject ? m.subject + ' — ' : '') + m.message.slice(0, 120))),
+              h('strong', null, m.name),
+              h('span', { class: 'muted msg-email' }, m.email),
+              h('span', { class: 'msg-preview' }, (m.subject ? m.subject + ' — ' : '') + m.message.slice(0, 140))),
             h('div', { class: 'msg-meta' }, h('span', { class: 'pill st-' + m.status }, STATUS[m.status]), h('span', { class: 'muted small' }, fmtTime(m.created_at))))))
             : h('p', { class: 'empty' }, S.msgFilter === 'new' ? 'Tidak ada pesan baru.' : 'Belum ada pesan.'));
         refreshUnread();
@@ -1286,6 +1349,7 @@
       S.remoteVersion = data.updated_at;
       S.published = clone(S.draft);
       clearDraft();
+      await flushPendingDeletes();
       saveDraftNow();
       toast('Berhasil dipublikasikan! Perubahan langsung tampil di situs.', 'ok', 5000);
       return true;
@@ -1299,6 +1363,7 @@
   async function discardDraft() {
     if (!(await confirmBox('Buang perubahan?', 'Semua perubahan yang belum dipublikasikan akan hilang.', 'Buang', true))) return;
     S.draft = clone(S.published);
+    S.pendingDeletes = [];
     clearDraft(); saveDraftNow(); renderShell(); toast('Draft dikembalikan ke versi yang dipublikasikan.', 'ok');
   }
   function openPreview() {
@@ -1310,14 +1375,19 @@
     saveDraftNow();
     markSignedIn(false);
     sessionStorage.removeItem(LOCAL_KEY);
-    if (sb) await sb.auth.signOut();
-    boot();
+    try { if (sb) await sb.auth.signOut(); } catch (e) { /* signed out locally anyway */ }
+    // back to the public site (replace: the browser's Back button won't return to the admin page)
+    location.replace('../');
   }
 
   // ------------------------------------------------------------
   // SHELL (sidebar + topbar + page)
   // ------------------------------------------------------------
+  /** Close any open dialog (e.g. when navigating with the browser's back button). */
+  const closeModals = () => document.querySelectorAll('.modal-ov').forEach((m) => (m._close ? m._close() : m.remove()));
+
   function go(page) {
+    closeModals();
     S.page = page;
     if (location.hash !== '#' + page) history.replaceState(null, '', '#' + page);
     renderShell();
@@ -1371,19 +1441,22 @@
           icon(it.icon, 16), h('span', null, it.label),
           it.badge ? h('span', { class: 'badge', id: 'unreadBadge', hidden: !S.unread, 'aria-label': 'pesan baru' }, String(S.unread || 0)) : null,
           it.hidden ? h('span', { class: 'pill' }, 'tersembunyi') : null)),
-        g === 'Konten' ? h('button', { class: 'nav-item add', onclick: () => { document.body.classList.remove('nav-open'); addCustomSection(); } }, icon('plus', 16), h('span', null, 'Tambah bagian')) : null))));
+        g === 'Konten' ? h('button', { class: 'nav-item add', onclick: () => { document.body.classList.remove('nav-open'); addCustomSection(); } }, icon('plus', 16), h('span', null, 'Tambah bagian')) : null))),
+      h('div', { class: 'side-foot' },
+        h('a', { class: 'nav-item', href: '../', target: '_blank', rel: 'noopener' }, icon('external', 16), h('span', null, 'Lihat situs')),
+        h('button', { class: 'nav-item logout', onclick: () => { document.body.classList.remove('nav-open'); logout(); } }, icon('logout', 16), h('span', null, S.mode === 'db' ? 'Keluar' : 'Keluar dari mode lokal'))));
 
     statusEl = h('span', { class: 'status' });
-    publishBtn = h('button', { class: 'btn primary', onclick: publish, title: S.mode !== 'db' ? 'Login diperlukan' : '' }, icon('upload', 15), 'Publikasikan');
-    discardBtn = h('button', { class: 'btn ghost', onclick: discardDraft }, 'Buang draft');
+    publishBtn = h('button', { class: 'btn primary', onclick: publish, title: S.mode !== 'db' ? 'Login diperlukan' : 'Publikasikan' }, icon('upload', 15), h('span', { class: 'lbl' }, 'Publikasikan'));
+    discardBtn = h('button', { class: 'btn ghost discard', onclick: discardDraft, title: 'Buang draft', 'aria-label': 'Buang draft' }, icon('trash', 15), h('span', { class: 'lbl' }, 'Buang draft'));
     const topbar = h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Menu', 'aria-controls': 'sidebar', onclick: () => document.body.classList.toggle('nav-open') }, icon('menu', 20)),
       statusEl,
       h('div', { class: 'top-actions' },
         discardBtn,
-        h('a', { class: 'btn ghost', href: '../', target: '_blank', rel: 'noopener' }, 'Lihat situs'),
-        S.mode === 'db' ? h('a', { class: 'btn', href: '../?edit=1', title: 'Edit konten langsung di tampilan situs' }, icon('pen', 15), 'Edit di situs') : null,
-        h('button', { class: 'btn', onclick: openPreview }, icon('eye', 15), 'Pratinjau'),
+        h('a', { class: 'btn ghost view-site', href: '../', target: '_blank', rel: 'noopener' }, h('span', { class: 'lbl' }, 'Lihat situs')),
+        S.mode === 'db' ? h('a', { class: 'btn', href: '../?edit=1', title: 'Edit langsung di situs', 'aria-label': 'Edit langsung di situs' }, icon('pen', 15), h('span', { class: 'lbl' }, 'Edit di situs')) : null,
+        h('button', { class: 'btn', onclick: openPreview, title: 'Pratinjau', 'aria-label': 'Pratinjau' }, icon('eye', 15), h('span', { class: 'lbl' }, 'Pratinjau')),
         publishBtn));
 
     root.replaceChildren(h('div', { class: 'shell' }, sidebar, h('div', { class: 'backdrop', onclick: () => document.body.classList.remove('nav-open') }), h('div', { class: 'main' }, topbar, h('main', { class: 'content', id: 'content' }, pageEl))));
@@ -1502,9 +1575,11 @@
     const stale = S.mode === 'db' && draft.baseVersion && S.remoteVersion && draft.baseVersion !== S.remoteVersion;
     if (!stale) {
       toast('Melanjutkan draft yang tersimpan (' + fmtTime(draft.savedAt) + ').', 'info', 5000);
+      S.pendingDeletes = Array.isArray(draft.pendingDeletes) ? draft.pendingDeletes : [];
       return normalize(draft.content);
     }
     const useDraft = await confirmBox('Ada draft lama', `Draft dari ${fmtTime(draft.savedAt)} dibuat dari versi konten yang lebih lama. Lanjutkan draft itu (bisa menimpa perubahan terbaru) atau mulai dari versi terbaru?`, 'Pakai draft lama');
+    S.pendingDeletes = useDraft && Array.isArray(draft.pendingDeletes) ? draft.pendingDeletes : [];
     return useDraft ? normalize(draft.content) : clone(S.published);
   }
 
@@ -1590,11 +1665,11 @@
       }
     },
     /** Reset the working copy to the published version. */
-    discard() { S.draft = clone(S.published); clearDraft(); saveDraftNow(); return S.draft; },
+    discard() { S.draft = clone(S.published); S.pendingDeletes = []; clearDraft(); saveDraftNow(); return S.draft; },
   };
   if (EMBED) return;
 
-  window.addEventListener('hashchange', () => { const p = decodeURIComponent(location.hash.slice(1)); if (S.draft && S.mode && p && p !== S.page && PAGES[p.split(':')[0]]) { S.page = p; renderShell(); } });
+  window.addEventListener('hashchange', () => { const p = decodeURIComponent(location.hash.slice(1)); if (S.draft && S.mode && p && p !== S.page && PAGES[p.split(':')[0]]) { closeModals(); S.page = p; renderShell(); } });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && S.draft) { e.preventDefault(); saveDraftNow(); toast('Draft tersimpan.', 'ok', 1500); }
   });

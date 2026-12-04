@@ -7,12 +7,22 @@
   <meta name="description" content="Portfolio Theofilus Willy Marojahan Hgl – Information Systems student, UI/UX designer, web developer, and leader with experience in digital banking, data analytics, and project management." />
   <meta name="theme-color" content="#fafbff" />
   <link rel="canonical" href="https://willyhutagalung99.vercel.app/" />
-  <meta property="og:title" content="Willy Hutagalung – Portfolio" />
-  <meta property="og:description" content="Showcasing projects, certifications, technical skills, and leadership experiences." />
+  <!-- Link previews (WhatsApp, LinkedIn, X…) read these tags without running JavaScript -->
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Willy Hutagalung" />
+  <meta property="og:title" content="Theofilus Willy Marojahan Hgl – Portfolio" />
+  <meta property="og:description" content="Information Systems student turning ideas into digital products: UI/UX design, web development, and data analytics. See projects, experience, and certifications." />
   <meta property="og:url" content="https://willyhutagalung99.vercel.app/" />
-  <meta property="og:image" content="https://willyhutagalung99.vercel.app/profile.png" />
+  <meta property="og:image" content="https://willyhutagalung99.vercel.app/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Theofilus Willy Marojahan Hgl – IS Student, UI/UX Designer, Web Developer" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="id_ID" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Theofilus Willy Marojahan Hgl – Portfolio" />
+  <meta name="twitter:description" content="UI/UX design, web development, and data analytics portfolio." />
+  <meta name="twitter:image" content="https://willyhutagalung99.vercel.app/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
@@ -85,12 +95,16 @@
           <svg id="iconMoon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
         <a href="#contact" class="btn btn-primary btn-sm nav-cta" id="navCta">Let's Connect</a>
-        <button class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+        <button class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">
           <span></span><span></span><span></span>
         </button>
       </div>
     </div>
   </header>
+
+  <!-- MOBILE MENU (outside the navbar: its backdrop-filter would otherwise trap position:fixed) -->
+  <div class="mm-backdrop" id="mmBackdrop"></div>
+  <aside class="mobile-menu" id="mobileMenu" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true"></aside>
 
   <main id="main">
     <div id="app"></div>
@@ -195,6 +209,8 @@
     </button>
   </div>
 
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
   <script src="config.js"></script>
   <script src="data/content.js"></script>
   <script src="icons.js"></script>

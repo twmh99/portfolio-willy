@@ -98,8 +98,9 @@
       errEmail: 'Please enter a valid email address.', errMsg: 'Message must be at least 10 characters.',
       toastTitle: 'WhatsApp is opening', toastDesc: 'Your message is ready. Press send in WhatsApp to deliver it.',
       searchPh: 'Search sections, skills, projects...', noResults: 'No results for', searchTip: 'Press <kbd>Esc</kbd> to close · <kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open',
-      openMenu: 'Open menu', closeMenu: 'Close menu', switchLang: 'Ganti ke Bahasa Indonesia', theme: 'Toggle theme', search: 'Search',
-      preview: 'Preview mode – showing your unpublished admin draft.', backAdmin: 'Back to admin', admin: 'Admin',
+      downloadCv: 'Download CV', cv: 'Curriculum Vitae', cvValue: 'Download PDF',
+      openMenu: 'Open menu', closeMenu: 'Close menu', menu: 'Menu', navigation: 'Navigation', connect: 'Connect', darkMode: 'Dark mode', lightMode: 'Light mode', backTop: 'Back to top', switchLang: 'Ganti ke Bahasa Indonesia', theme: 'Toggle theme', search: 'Search',
+      preview: 'Preview mode', previewDesc: 'Showing your unpublished draft', backAdmin: 'Back to admin', admin: 'Admin',
       sendEmail: 'Send Message', sending: 'Sending…', sentTitle: 'Message sent!', sentDesc: "Thank you! I'll reply to your email soon.",
       errRate: 'Too many messages in a short time. Please try again in a few minutes.', errSend: 'The message could not be sent. Please try again, or reach me by email/WhatsApp.',
       orWa: 'Prefer chatting? Message me on WhatsApp',
@@ -115,8 +116,9 @@
       errEmail: 'Masukkan alamat email yang valid.', errMsg: 'Pesan minimal 10 karakter.',
       toastTitle: 'WhatsApp sedang dibuka', toastDesc: 'Pesan Anda sudah siap. Tekan kirim di WhatsApp untuk mengirimkannya.',
       searchPh: 'Cari bagian, keahlian, proyek...', noResults: 'Tidak ada hasil untuk', searchTip: 'Tekan <kbd>Esc</kbd> untuk menutup · <kbd>↑</kbd><kbd>↓</kbd> untuk pindah · <kbd>Enter</kbd> untuk membuka',
-      openMenu: 'Buka menu', closeMenu: 'Tutup menu', switchLang: 'Switch to English', theme: 'Ganti tema', search: 'Cari',
-      preview: 'Mode pratinjau – menampilkan draft admin yang belum dipublikasikan.', backAdmin: 'Kembali ke admin', admin: 'Admin',
+      downloadCv: 'Unduh CV', cv: 'Curriculum Vitae', cvValue: 'Unduh PDF',
+      openMenu: 'Buka menu', closeMenu: 'Tutup menu', menu: 'Menu', navigation: 'Navigasi', connect: 'Terhubung', darkMode: 'Mode gelap', lightMode: 'Mode terang', backTop: 'Kembali ke atas', switchLang: 'Switch to English', theme: 'Ganti tema', search: 'Cari',
+      preview: 'Mode pratinjau', previewDesc: 'Menampilkan draft yang belum dipublikasikan', backAdmin: 'Kembali ke admin', admin: 'Admin',
       sendEmail: 'Kirim Pesan', sending: 'Mengirim…', sentTitle: 'Pesan terkirim!', sentDesc: 'Terima kasih! Saya akan membalas ke email Anda secepatnya.',
       errRate: 'Terlalu banyak pesan dalam waktu singkat. Coba lagi beberapa menit lagi.', errSend: 'Pesan gagal dikirim. Coba lagi, atau hubungi saya lewat email/WhatsApp.',
       orWa: 'Lebih suka chat? Kirim pesan lewat WhatsApp',
@@ -164,6 +166,7 @@
           <div class="hero-cta animate-in" style="--delay:0.5s">
             ${t(cta1.label) ? `<a href="${esc(safeUrl(cta1.href) || '#projects')}" class="btn btn-primary btn-lg">${esc(t(cta1.label))}</a>` : ''}
             ${t(cta2.label) ? `<a href="${esc(safeUrl(cta2.href) || '#contact')}" class="btn btn-ghost btn-lg">${icon('mail', 16)}<span>${esc(t(cta2.label))}</span></a>` : ''}
+            ${safeUrl(p.cvUrl) ? `<a href="${esc(safeUrl(p.cvUrl))}" class="btn btn-ghost btn-lg btn-cv" target="_blank" rel="noopener" download>${icon('download', 16)}<span>${esc(t(h.cvLabel) || u('downloadCv'))}</span></a>` : ''}
           </div>
           ${statsHtml || ED.on ? `<div class="hero-stats animate-in" style="--delay:0.6s"${la('stats')}>${statsHtml}</div>` : ''}
         </div>
@@ -345,6 +348,7 @@
       p.phone ? contactItem(intl ? 'tel:+' + intl : 'tel:' + p.phone, 'phone', 'green', u('phone'), p.phone) : '',
       ...visible(C.socials).filter((x) => x.showInContact).map((x) => contactItem(safeUrl(x.url), x.icon, x.color || 'purple', x.label, x.value || x.url, true, ia('socials', x))),
       p.location ? contactItem('', 'pin', 'orange', u('location'), p.location) : '',
+      safeUrl(p.cvUrl) ? contactItem(safeUrl(p.cvUrl), 'download', 'teal', u('cv'), u('cvValue'), true) : '',
     ].join('');
     const mode = contactMode();
     const max = mode === 'email' ? 2000 : 500;
@@ -415,24 +419,72 @@
   const RENDERERS = { hero: renderHero, about: renderAbout, experience: renderExperience, projects: renderProjects, certifications: renderCerts, skills: renderSkills, contact: renderContact, custom: renderCustom };
   const activeSections = () => visible(C.sections).filter((s) => RENDERERS[s.type]);
 
+  const SECTION_ICONS = { hero: 'home', about: 'users', experience: 'briefcase', projects: 'layers', certifications: 'award', skills: 'zap', contact: 'mail', custom: 'file' };
+  const navSections = () => activeSections().filter((s) => s.visible !== false && t(s.nav) && s.showInNav !== false);
+
   function renderFooter() {
     const p = C.profile || {}, f = C.footer || {};
     const links = visible(C.socials).filter((x) => x.showInFooter).map((x) => ({ url: x.url, icon: x.icon, label: x.label, ext: true }));
     if (p.email) links.push({ url: 'mailto:' + p.email, icon: 'mail', label: 'Email' });
     const copy = t(f.copyright).replace('{year}', new Date().getFullYear());
-    $('#footer').innerHTML = `<div class="container footer-inner">
-      <div class="footer-left">
-        <p class="footer-name">${esc(p.fullName)}</p>
-        <p class="footer-tagline"${ea(f, 'tagline')}>${esc(t(f.tagline))}</p>
-        <p class="footer-copy" id="footerCopy">${esc(copy)}</p>
+    const first = activeSections()[0];
+    $('#footer').innerHTML = `<div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a href="#${esc(first ? first.id : 'home')}" class="footer-logo"><img src="${esc(img(p.photo) || 'profile.png')}" alt="" width="40" height="40" loading="lazy" /><span class="footer-name">${esc(p.fullName)}</span></a>
+          <p class="footer-tagline"${ea(f, 'tagline')}>${esc(t(f.tagline))}</p>
+          ${p.location ? `<p class="footer-meta">${icon('pin', 14)} ${esc(p.location)}</p>` : ''}
+        </div>
+        <nav class="footer-col" aria-label="${esc(u('navigation'))}">
+          <p class="footer-h">${esc(u('navigation'))}</p>
+          <ul class="footer-nav">${navSections().map((s) => `<li><a href="#${esc(s.id)}">${esc(t(s.nav))}</a></li>`).join('')}</ul>
+        </nav>
+        <div class="footer-col">
+          <p class="footer-h">${esc(u('connect'))}</p>
+          <div class="footer-links">${links.map((l) => `<a href="${esc(safeUrl(l.url))}" class="footer-link"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${icon(l.icon, 15)}<span>${esc(l.label)}</span></a>`).join('')}</div>
+        </div>
       </div>
-      <div class="footer-links">${links.map((l) => `<a href="${esc(safeUrl(l.url))}" class="footer-link"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${icon(l.icon, 14)}<span>${esc(l.label)}</span></a>`).join('')}</div>
+      <div class="footer-bottom">
+        <p class="footer-copy" id="footerCopy">${esc(copy)}</p>
+        <p class="footer-role">${esc(t(p.role))}</p>
+      </div>
     </div>`;
+  }
+
+  function renderMobileMenu() {
+    const p = C.profile || {};
+    const contact = activeSections().find((s) => s.type === 'contact');
+    const socials = visible(C.socials).filter((x) => x.visible !== false && (x.showInHero || x.showInFooter));
+    const dark = document.body.classList.contains('dark');
+    const first = activeSections()[0];
+    $('#mobileMenu').innerHTML = `
+      <div class="mm-head">
+        <a href="#${esc(first ? first.id : 'home')}" class="mm-brand">
+          <img src="${esc(img(p.photo) || 'profile.png')}" alt="" width="44" height="44" />
+          <span class="mm-brand-text"><strong>${esc(p.displayName || p.fullName || '')}</strong><span>${esc(t(p.role))}</span></span>
+        </a>
+        <button type="button" class="mm-close" data-mm="close" aria-label="${esc(u('closeMenu'))}">${icon('x', 20)}</button>
+      </div>
+      <p class="mm-label">${esc(u('menu'))}</p>
+      <nav class="mm-nav" aria-label="${esc(u('navigation'))}">
+        ${navSections().map((s, i) => `<a href="#${esc(s.id)}" class="mm-link" data-section="${esc(s.id)}" style="--i:${i}">
+          <span class="mm-ic">${icon(SECTION_ICONS[s.type] || 'file', 18)}</span><span class="mm-text">${esc(t(s.nav))}</span><span class="mm-arrow">${icon('chevron', 16)}</span></a>`).join('')}
+      </nav>
+      <div class="mm-foot">
+        ${contact ? `<a href="#${esc(contact.id)}" class="btn btn-primary btn-full mm-cta">${icon('mail', 16)}<span>${esc(u('cta'))}</span></a>` : ''}
+        <div class="mm-row">
+          <div class="mm-socials">${socials.map((x) => `<a href="${esc(safeUrl(x.url))}" class="mm-iconbtn" target="_blank" rel="noopener" aria-label="${esc(x.label)}" title="${esc(x.label)}">${icon(x.icon, 17)}</a>`).join('')}${p.email ? `<a href="mailto:${esc(p.email)}" class="mm-iconbtn" aria-label="Email" title="Email">${icon('mail', 17)}</a>` : ''}</div>
+          <div class="mm-toggles">
+            <button type="button" class="mm-iconbtn" data-mm="theme" aria-label="${esc(dark ? u('lightMode') : u('darkMode'))}" title="${esc(dark ? u('lightMode') : u('darkMode'))}">${icon(dark ? 'sun' : 'moon', 17)}</button>
+            <button type="button" class="mm-iconbtn mm-lang" data-mm="lang" aria-label="${esc(u('switchLang'))}">${lang === 'en' ? 'ID' : 'EN'}</button>
+          </div>
+        </div>
+      </div>`;
   }
 
   function renderNav() {
     const p = C.profile || {};
-    const secs = activeSections().filter((s) => s.visible !== false && t(s.nav) && s.showInNav !== false);
+    const secs = navSections();
     $('#navLinks').innerHTML = secs.map((s) => `<a href="#${esc(s.id)}" class="nav-link" data-section="${esc(s.id)}">${esc(t(s.nav))}</a>`).join('');
     $('#navAvatar').src = img(p.photo) || 'profile.png';
     $('#navAvatar').alt = p.displayName || '';
@@ -456,6 +508,7 @@
     $('#searchTip').innerHTML = u('searchTip');
     $('#preloaderLogo').textContent = p.initial || (p.displayName || 'W').charAt(0);
     $('#preloaderText').textContent = p.displayName || '';
+    renderMobileMenu();
   }
 
   function updateMeta() {
@@ -472,7 +525,11 @@
     setMeta('meta[property="og:description"]', desc);
     setMeta('meta[property="og:title"]', st.metaTitle);
     if (st.siteUrl && st.ogImage) {
-      try { setMeta('meta[property="og:image"]', new URL(st.ogImage, st.siteUrl).href); } catch (e) { /* ignore */ }
+      try {
+        const og = new URL(st.ogImage, st.siteUrl).href;
+        setMeta('meta[property="og:image"]', og);
+        setMeta('meta[name="twitter:image"]', og);
+      } catch (e) { /* ignore */ }
     }
     const ld = {
       '@context': 'https://schema.org', '@type': 'ProfilePage',
@@ -546,12 +603,33 @@
   }, { threshold: 0.1 });
 
   let twTimer = null;
+  /** Reserve room for the longest rotating word so the content below never jumps. */
+  function lockHeroTitleHeight(el, words) {
+    const title = el.closest('.hero-title');
+    if (!title) return;
+    const keep = el.textContent;
+    title.style.minHeight = '';
+    let max = 0;
+    words.forEach((w) => { el.textContent = w; max = Math.max(max, title.getBoundingClientRect().height); });
+    el.textContent = keep;
+    if (max) title.style.minHeight = Math.ceil(max) + 'px';
+  }
+  let twResize = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(twResize);
+    twResize = setTimeout(() => {
+      const el = $('#typewriterText');
+      const words = ((C.hero && C.hero.typewriter && C.hero.typewriter[lang]) || []).filter(Boolean);
+      if (el && words.length) lockHeroTitleHeight(el, words);
+    }, 150);
+  });
   function startTypewriter() {
     clearTimeout(twTimer);
     const el = $('#typewriterText');
     if (!el) return;
     const words = ((C.hero && C.hero.typewriter && C.hero.typewriter[lang]) || []).filter(Boolean);
     if (!words.length) { el.textContent = ''; return; }
+    lockHeroTitleHeight(el, words);
     if (reduceMotion || words.length === 1) { el.textContent = words[0]; return; }
     let w = 0, c = 0, del = false;
     const step = () => {
@@ -633,7 +711,6 @@
     }
 
     bindContactForm();
-    bindAdminTrigger();
   }
 
   // ------------------------------------------------------------
@@ -651,8 +728,10 @@
     el.classList.add('open');
     el.setAttribute('aria-hidden', 'false');
     lockScroll(true);
-    const btn = el.querySelector('button');
-    if (btn) setTimeout(() => btn.focus(), 50);
+    // focus the dialog itself (keyboard users can Tab to the close button) – avoids a focus ring on open
+    const dlg = el.querySelector('[role="dialog"]') || el;
+    dlg.setAttribute('tabindex', '-1');
+    setTimeout(() => dlg.focus({ preventScroll: true }), 50);
   }
   function closeOverlay(el) {
     if (!el.classList.contains('open')) return;
@@ -866,7 +945,7 @@
   // ------------------------------------------------------------
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (navLinksEl.classList.contains('mobile-open')) { closeMenu(); return; }
+      if (menuOpen()) { closeMenu(); return; }
       ['#searchOverlay', '#projModalOverlay', '#expModalOverlay'].forEach((s) => closeOverlay($(s)));
       return;
     }
@@ -929,7 +1008,7 @@
       const all = $$('#app > section[id]');
       if (all.length) current = all[all.length - 1].id;
     }
-    $$('.nav-link', navLinksEl).forEach((l) => {
+    $$('.nav-link, .mm-link').forEach((l) => {
       const on = l.dataset.section === current;
       l.classList.toggle('active', on);
       if (on) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current');
@@ -959,37 +1038,52 @@
     const target = document.getElementById(href.slice(1));
     if (!target) return;
     e.preventDefault();
-    closeMenu();
+    closeMenu(false);
     target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
     history.replaceState(null, '', href);
   });
 
   backToTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }));
 
-  function closeMenu() {
-    if (!navLinksEl.classList.contains('mobile-open')) return;
-    navLinksEl.classList.remove('mobile-open');
-    hamburger.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('menu-open');
-    const b = $('#mobileCloseBtn');
-    if (b) b.remove();
-    hamburger.focus();
-  }
-  hamburger.addEventListener('click', () => {
-    navLinksEl.classList.add('mobile-open');
+  const mm = $('#mobileMenu'), mmBackdrop = $('#mmBackdrop');
+  const menuOpen = () => mm.classList.contains('open');
+  function openMenu() {
+    if (menuOpen()) return;
+    renderMobileMenu();
+    updateActiveNav();
+    mm.classList.add('open'); mmBackdrop.classList.add('open');
+    mm.setAttribute('aria-hidden', 'false');
     hamburger.setAttribute('aria-expanded', 'true');
     document.body.classList.add('menu-open');
-    if (!$('#mobileCloseBtn')) {
-      const b = document.createElement('button');
-      b.id = 'mobileCloseBtn';
-      b.className = 'mobile-close-btn';
-      b.setAttribute('aria-label', u('closeMenu'));
-      b.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-      b.addEventListener('click', closeMenu);
-      navLinksEl.appendChild(b);
-      setTimeout(() => b.focus(), 30);
-    }
+    setTimeout(() => { const a = $('.mm-link.active', mm) || $('.mm-link', mm); if (a) a.focus({ preventScroll: true }); }, 60);
+  }
+  function closeMenu(returnFocus) {
+    if (!menuOpen()) return;
+    mm.classList.remove('open'); mmBackdrop.classList.remove('open');
+    mm.setAttribute('aria-hidden', 'true');
+    hamburger.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('menu-open');
+    if (returnFocus !== false) hamburger.focus({ preventScroll: true });
+  }
+  hamburger.addEventListener('click', openMenu);
+  mmBackdrop.addEventListener('click', () => closeMenu());
+  mm.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mm]');
+    if (!b) return;
+    const act = b.dataset.mm;
+    if (act === 'close') closeMenu();
+    if (act === 'theme') { $('#themeToggle').click(); renderMobileMenu(); updateActiveNav(); $('[data-mm="theme"]', mm).focus(); }
+    if (act === 'lang') { $('#langToggle').click(); $('[data-mm="lang"]', mm).focus(); }
   });
+  // keep keyboard focus inside the open menu
+  mm.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const f = $$('a, button', mm).filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  window.addEventListener('resize', () => { if (window.innerWidth > 1024) closeMenu(false); });
 
   // ------------------------------------------------------------
   // CURSOR GLOW (desktop only)
@@ -1017,17 +1111,27 @@
   //  - click the footer copyright 5x quickly (works on phones)
   //  - a small floating button appears only on devices already signed in to admin
   // ------------------------------------------------------------
-  function bindAdminTrigger() {
-    const copy = $('#footerCopy');
-    if (!copy) return;
-    let clicks = 0, timer = null;
-    copy.addEventListener('click', () => {
-      clicks++;
-      clearTimeout(timer);
-      timer = setTimeout(() => { clicks = 0; }, 1500);
-      if (clicks >= 5) location.href = 'admin/';
-    });
-  }
+  // Hidden admin access on the navbar photo (always visible, no scrolling needed):
+  //  - press & hold ~1 second, or tap it 5× quickly
+  (function bindLogoAdminTrigger() {
+    const logo = $('#navLogo');
+    const avatar = logo && logo.querySelector('.nav-avatar-ring');
+    if (!avatar) return;
+    let holdTimer = null, held = false, taps = 0, tapTimer = null;
+    const open = () => { try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) { /* ignore */ } location.href = 'admin/'; };
+    const cancel = () => clearTimeout(holdTimer);
+    avatar.addEventListener('pointerdown', () => { held = false; cancel(); holdTimer = setTimeout(() => { held = true; open(); }, 900); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => avatar.addEventListener(ev, cancel));
+    avatar.addEventListener('contextmenu', (e) => e.preventDefault());
+    logo.addEventListener('click', (e) => {
+      if (held) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (!e.target.closest('.nav-avatar-ring')) return;
+      taps++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { taps = 0; }, 1200);
+      if (taps >= 5) { e.preventDefault(); e.stopImmediatePropagation(); open(); }
+    }, true);
+  })();
 
   function adminChrome() {
     let signedIn = false;
@@ -1035,7 +1139,10 @@
     if (isPreview) {
       const bar = document.createElement('div');
       bar.className = 'preview-bar';
-      bar.innerHTML = `<span>${esc(u('preview'))}</span><a href="admin/">${esc(u('backAdmin'))}</a>`;
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = `<span class="pv-ic">${icon('eye', 18)}</span>
+        <span class="pv-text"><strong>${esc(u('preview'))}</strong><span>${esc(u('previewDesc'))}</span></span>
+        <a href="admin/" class="pv-btn" aria-label="${esc(u('backAdmin'))}">${icon('chevron', 15)}<span class="pv-long">${esc(u('backAdmin'))}</span><span class="pv-short">Admin</span></a>`;
       document.body.appendChild(bar);
       document.body.classList.add('has-preview-bar');
     }

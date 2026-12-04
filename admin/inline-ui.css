@@ -117,3 +117,57 @@ body.ie-on .hero.section { padding-top: 170px; }
 
 .pa .btn.primary { background: var(--ie-grad); border-color: transparent; color: #fff; }
 .pa .btn.primary:hover:not(:disabled) { background: var(--ie-grad); filter: brightness(1.08); }
+
+/* ---- phones / touch: one "⋯" button opening an action sheet ---- */
+.ie-more {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  background: #fff; border: 1px solid #d0d5dd; color: #344054; font: 600 13px/1 Inter, system-ui, sans-serif; box-shadow: 0 6px 16px rgba(16, 24, 40, .16);
+}
+.ie-more:hover, .ie-more:focus-visible { background: #eff5ff; color: #3b82f6; border-color: rgba(59, 130, 246, .4); outline: none; }
+.ie-bar.ie-bar-compact { opacity: 1; pointer-events: auto; transform: none; padding: 0; gap: 0; background: transparent; border: 0; box-shadow: none; top: 10px; right: 10px; }
+.ie-bar-compact .ie-more { width: 40px; padding: 0; }
+.ie-bar-compact .ie-more .lbl { display: none; }
+.stat > .ie-bar-compact { top: -10px; right: -4px; }
+.timeline-item > .ie-bar-compact { top: 12px; right: 12px; }
+.contact-item > .ie-bar-compact { top: 50%; right: 8px; transform: translateY(-50%); }
+.ie-sec-bar.ie-sec-compact { gap: 10px; padding: 4px 4px 4px 16px; border-radius: 999px; flex-wrap: nowrap; }
+.ie-sec-compact .ie-sec-name { display: inline !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48vw; }
+.ie-sec-compact .ie-more { background: #eff5ff; color: #3b82f6; border-color: rgba(59, 130, 246, .3); box-shadow: none; height: 36px; }
+.pa .ie-sheet { gap: 2px; }
+.pa .ie-sheet-btn {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer;
+  background: transparent; color: var(--text); font: 600 15px/1.2 Inter, system-ui, sans-serif; text-align: left;
+}
+.pa .ie-sheet-btn .ic { color: var(--text-3); }
+.pa .ie-sheet-btn:hover:not(:disabled), .pa .ie-sheet-btn:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+.pa .ie-sheet-btn:hover:not(:disabled) .ic { color: var(--accent); }
+.pa .ie-sheet-btn.danger { color: var(--danger); }
+.pa .ie-sheet-btn.danger .ic { color: var(--danger); }
+.pa .ie-sheet-btn:disabled { opacity: .35; cursor: default; }
+.pa .ie-sheet-sep { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+@media (max-width: 720px) { .ie-toolbar { padding-bottom: calc(8px + env(safe-area-inset-bottom)); } }
+.ie-bar .ie-more, .ie-sec-bar .ie-more { width: 40px; height: 40px; }
+.ie-sec-bar .ie-more { width: auto; height: 38px; padding: 0 14px; }
+/* stats are narrow: anchor their (desktop) bar to the left edge of the stat */
+.stat > .ie-bar:not(.ie-bar-compact) { left: 0; right: auto; }
+
+/* ---- edit toolbar on phones: labelled buttons in one even row, toasts sit above it ---- */
+@media (max-width: 720px) {
+  body.ie-on { padding-bottom: 132px; }
+  .ie-toolbar {
+    display: flex; flex-wrap: wrap; gap: 4px; align-items: stretch;
+    padding: 10px 8px calc(8px + env(safe-area-inset-bottom)); border-radius: 18px;
+  }
+  .ie-toolbar .ie-state { flex: 0 0 100%; justify-content: center; padding: 0 0 6px; font-size: 12.5px; }
+  .ie-toolbar > button, .ie-toolbar > a { flex: 1 1 0; min-width: 0; }
+  .ie-toolbar .ie-lang { display: none; }
+  .ie-toolbar > button, .ie-toolbar > a {
+    flex-direction: column; gap: 4px; height: auto; min-height: 56px; padding: 6px 4px; border-radius: 12px;
+    font-size: 11px; line-height: 1.15; text-align: center; white-space: normal;
+  }
+  .ie-toolbar > button .lbl, .ie-toolbar > a .lbl { display: block !important; }
+  .ie-toolbar > button[hidden] { display: none; }
+  .ie-toolbar .primary { font-size: 11.5px; }
+  .pa.toasts { left: 12px; right: 12px; bottom: 150px; max-width: none; }
+}
+@media (max-width: 720px) { .ie-toolbar > button svg, .ie-toolbar > a svg { width: 18px; height: 18px; } }

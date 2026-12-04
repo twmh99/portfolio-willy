@@ -9,7 +9,7 @@ window.PORTFOLIO_CONTENT = {
       "en": "Portfolio Theofilus Willy Marojahan Hgl – Information Systems student, UI/UX designer, web developer, and leader with experience in digital banking, data analytics, and project management.",
       "id": "Portofolio Theofilus Willy Marojahan Hgl – mahasiswa Sistem Informasi, UI/UX designer, web developer, dan pemimpin dengan pengalaman di perbankan digital, analitik data, dan manajemen proyek."
     },
-    "ogImage": "profile.png",
+    "ogImage": "og-image.png",
     "favicon": "favicon.png",
     "defaultLang": "en",
     "defaultTheme": "light",
@@ -74,7 +74,8 @@ window.PORTFOLIO_CONTENT = {
         },
         "icon": "star"
       }
-    ]
+    ],
+    "cvUrl": ""
   },
   "socials": [
     {
@@ -118,30 +119,28 @@ window.PORTFOLIO_CONTENT = {
       "id": "Terbuka untuk Peluang"
     },
     "title1": {
-      "en": "Designing & Building",
-      "id": "Merancang & Membangun"
+      "en": "Turning ideas into",
+      "id": "Mengubah ide menjadi"
     },
     "title2": {
-      "en": "Premium Digital",
-      "id": "Pengalaman Digital"
+      "en": "digital products",
+      "id": "produk digital"
     },
     "typewriter": {
       "en": [
-        "Experiences",
-        "Web Applications",
-        "UI/UX Designs",
-        "Business Solutions"
+        "for digital banking.",
+        "with thoughtful UI/UX.",
+        "backed by data."
       ],
       "id": [
-        "Premium",
-        "Aplikasi Web",
-        "Desain UI/UX",
-        "Solusi Bisnis"
+        "untuk perbankan digital.",
+        "dengan UI/UX yang matang.",
+        "berbasis data."
       ]
     },
     "subtitle": {
-      "en": "Information Systems student at Universitas Atma Jaya Yogyakarta with hands-on experience in digital banking, web development, UI/UX design, data analytics, and leadership.",
-      "id": "Mahasiswa Sistem Informasi di Universitas Atma Jaya Yogyakarta dengan pengalaman nyata di perbankan digital, pengembangan web, desain UI/UX, analitik data, dan kepemimpinan."
+      "en": "Information Systems student at Universitas Atma Jaya Yogyakarta with internship experience at **BCA Digital**. I design and build web apps, dashboards, and user experiences — from research to launch.",
+      "id": "Mahasiswa Sistem Informasi Universitas Atma Jaya Yogyakarta dengan pengalaman magang di **BCA Digital**. Saya merancang dan membangun aplikasi web, dashboard, dan pengalaman pengguna — dari riset hingga peluncuran."
     },
     "chips": [
       {
@@ -178,6 +177,10 @@ window.PORTFOLIO_CONTENT = {
     "scrollHint": {
       "en": "Scroll to explore",
       "id": "Gulir untuk menjelajahi"
+    },
+    "cvLabel": {
+      "en": "Download CV",
+      "id": "Unduh CV"
     }
   },
   "stats": [
@@ -383,8 +386,8 @@ window.PORTFOLIO_CONTENT = {
   "about": {
     "paragraphs": [
       {
-        "en": "I'm **Theofilus Willy Marojahan Hgl**, an Information Systems student at Universitas Atma Jaya Yogyakarta (GPA 3.72/4.00) with a deep passion for digital transformation, business analysis, and user-centered design.",
-        "id": "Saya **Theofilus Willy Marojahan Hgl**, mahasiswa Sistem Informasi di Universitas Atma Jaya Yogyakarta (IPK 3.72/4.00) dengan minat mendalam di transformasi digital, analisis bisnis, dan desain yang berpusat pada pengguna."
+        "en": "I'm **Theofilus Willy Marojahan Hgl**, an Information Systems student at Universitas Atma Jaya Yogyakarta with a deep passion for digital transformation, business analysis, and user-centered design.",
+        "id": "Saya **Theofilus Willy Marojahan Hgl**, mahasiswa Sistem Informasi di Universitas Atma Jaya Yogyakarta dengan minat mendalam di transformasi digital, analisis bisnis, dan desain yang berpusat pada pengguna."
       },
       {
         "en": "With hands-on experience as a **Growth & Acquisition Intern at PT Bank Digital BCA**, I've worked in cross-functional teams in one of Indonesia's top digital banking environments, strengthening my analytical thinking and communication skills.",
@@ -416,17 +419,6 @@ window.PORTFOLIO_CONTENT = {
         "value": {
           "en": "Bachelor of Information Systems",
           "id": "Sarjana Sistem Informasi"
-        }
-      },
-      {
-        "id": "gpa",
-        "label": {
-          "en": "GPA",
-          "id": "IPK"
-        },
-        "value": {
-          "en": "3.72 / 4.00",
-          "id": "3.72 / 4.00"
         }
       },
       {

@@ -193,18 +193,37 @@
   };
   const NOUNS = { stats: 'statistik', aboutCards: 'kartu', experience: 'pengalaman', projects: 'proyek', certifications: 'sertifikasi', skills: 'kelompok keahlian', socials: 'link sosial', custom: 'item' };
 
+  /** Extra actions per section type: [label, icon, fn]. */
   function sectionTools(sec) {
-    const T = (label, ic, fn, cls) => btn(label, ic, fn, { text: true, cls });
     switch (sec.type) {
-      case 'hero': return [T('Teks', 'pen', () => editForm('heroText')), T('Tombol', 'link', () => editForm('heroButtons')),
-        T('Profil', 'users', () => editForms('Profil', ['profileIdentity', 'profileContact', 'profileCard'])), T('Sosial', 'globe', () => manage('socials'))];
-      case 'about': return [T('Paragraf', 'pen', () => editForm('aboutParagraphs')), T('Info', 'list', () => editForm('aboutInfo'))];
-      case 'experience': return [T('Tab', 'list', () => editForm('expTabs'))];
-      case 'projects': return [T('Filter', 'list', () => editForm('projFilters'))];
-      case 'contact': return [T('Formulir', 'mail', () => editForm('contact')), T('Kontak', 'phone', () => editForm('profileContact')), T('Sosial', 'globe', () => manage('socials'))];
-      case 'custom': return [T('Paragraf', 'pen', () => editForm('customBody', sec))];
+      case 'hero': return [['Teks', 'pen', () => editForm('heroText')], ['Tombol', 'link', () => editForm('heroButtons')],
+        ['Profil', 'users', () => editForms('Profil', ['profileIdentity', 'profileContact', 'profileCard'])], ['Sosial', 'globe', () => manage('socials')]];
+      case 'about': return [['Paragraf', 'pen', () => editForm('aboutParagraphs')], ['Info', 'list', () => editForm('aboutInfo')]];
+      case 'experience': return [['Tab', 'list', () => editForm('expTabs')]];
+      case 'projects': return [['Filter', 'list', () => editForm('projFilters')]];
+      case 'contact': return [['Formulir', 'mail', () => editForm('contact')], ['Kontak', 'phone', () => editForm('profileContact')], ['Sosial', 'globe', () => manage('socials')]];
+      case 'custom': return [['Paragraf', 'pen', () => editForm('customBody', sec)]];
       default: return [];
     }
+  }
+
+  /** Phones/touch: one "⋯" button per item/section opening a sheet of large buttons. */
+  const isCompact = () => window.matchMedia('(max-width: 720px), (hover: none)').matches;
+  function actionSheet(title, actions) {
+    modal({
+      title, sheet: true,
+      body: h('div', { class: 'ie-sheet' }, actions.filter(Boolean).map((a) => {
+        if (a === '-') return h('hr', { class: 'ie-sheet-sep' });
+        const b = h('button', { type: 'button', class: 'ie-sheet-btn' + (a.danger ? ' danger' : ''), disabled: a.disabled }, icon(a.icon, 18), h('span', null, a.label));
+        b.addEventListener('click', () => { const ov = b.closest('.modal-ov'); if (ov && ov._close) ov._close(); setTimeout(a.fn, 0); });
+        return b;
+      })),
+    });
+  }
+  function compactButton(label, onclick, cls) {
+    const b = h('button', { type: 'button', class: 'ie-more ' + (cls || ''), 'aria-label': label, title: label }, icon('more', 18), h('span', { class: 'lbl' }, label));
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onclick(); });
+    return b;
   }
 
   /** Make room above each section's content for its toolbar (it can wrap to several lines on phones). */
@@ -218,26 +237,33 @@
     });
   }
   let fitTimer = null;
-  window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitSectionBars, 150); });
+  window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { if (isCompact() !== document.body.classList.contains('ie-compact')) SITE.render(); else fitSectionBars(); }, 150); });
 
   function decorate() {
     const secs = C().sections;
     // sections
+    const compact = isCompact();
+    document.body.classList.toggle('ie-compact', compact);
     document.querySelectorAll('#app > section[data-sec]').forEach((el) => {
       const id = el.dataset.sec, sec = secById(id);
       if (!sec) return;
       const i = secs.indexOf(sec);
       const hidden = sec.visible === false;
-      const bar = h('div', { class: 'ie-sec-bar pa' },
-        h('span', { class: 'ie-sec-name' }, txId(sec.nav) || txId(sec.titleGrad) || sec.id),
-        btn('Judul & pengaturan', 'settings', () => editSection(id), { text: true }),
-        ...sectionTools(sec),
-        h('span', { class: 'sep' }),
-        btn('Naikkan bagian', 'up', () => moveSection(id, -1), { disabled: i === 0 }),
-        btn('Turunkan bagian', 'down', () => moveSection(id, 1), { disabled: i === secs.length - 1 }),
-        btn(hidden ? 'Tampilkan bagian' : 'Sembunyikan bagian', hidden ? 'eyeoff' : 'eye', () => { sec.visible = hidden; commit(); }),
-        btn('Tambah bagian baru di bawah', 'plus', () => addSectionAfter(id), { text: true }),
-        sec.type === 'custom' ? btn('Hapus bagian', 'trash', () => deleteSection(id), { cls: 'danger' }) : null);
+      const name = txId(sec.nav) || txId(sec.titleGrad) || sec.id;
+      const actions = [
+        { label: 'Judul & pengaturan', icon: 'settings', fn: () => editSection(id) },
+        ...sectionTools(sec).map(([label, ic, fn]) => ({ label, icon: ic, fn })),
+        '-',
+        { label: 'Naikkan bagian', icon: 'up', fn: () => moveSection(id, -1), disabled: i === 0, iconOnly: true },
+        { label: 'Turunkan bagian', icon: 'down', fn: () => moveSection(id, 1), disabled: i === secs.length - 1, iconOnly: true },
+        { label: hidden ? 'Tampilkan bagian' : 'Sembunyikan bagian', icon: hidden ? 'eyeoff' : 'eye', fn: () => { sec.visible = hidden; commit(); }, iconOnly: true },
+        { label: 'Tambah bagian baru di bawah', icon: 'plus', fn: () => addSectionAfter(id) },
+        sec.type === 'custom' ? { label: 'Hapus bagian', icon: 'trash', fn: () => deleteSection(id), danger: true, iconOnly: true } : null,
+      ].filter(Boolean);
+      const bar = compact
+        ? h('div', { class: 'ie-sec-bar ie-sec-compact pa' }, h('span', { class: 'ie-sec-name' }, name), compactButton('Edit bagian', () => actionSheet('Bagian: ' + name, actions)))
+        : h('div', { class: 'ie-sec-bar pa' }, h('span', { class: 'ie-sec-name' }, name),
+          actions.map((x) => (x === '-' ? h('span', { class: 'sep' }) : btn(x.label, x.icon, x.fn, { text: !x.iconOnly, disabled: x.disabled, cls: x.danger ? 'danger' : null }))));
       el.prepend(bar);
     });
     fitSectionBars();
@@ -247,19 +273,25 @@
       const raw = el.dataset.item, cut = raw.lastIndexOf('|');
       const key = raw.slice(0, cut), id = raw.slice(cut + 1);
       if (!key || !id) return;
-      let arr;
-      try { arr = collSpec(key, C()).arr(); } catch (e) { return; }
+      let spec, arr;
+      try { spec = collSpec(key, C()); arr = spec.arr(); } catch (e) { return; }
       const i = arr.findIndex((x) => x.id === id);
       if (i < 0) return;
       const hidden = arr[i].visible === false;
-      el.append(h('div', { class: 'ie-bar pa' },
-        btn('Edit', 'pen', () => itemAction(key, id, 'edit')),
-        btn('Geser ke kiri/atas', 'up', () => itemAction(key, id, 'up'), { disabled: i === 0 }),
-        btn('Geser ke kanan/bawah', 'down', () => itemAction(key, id, 'down'), { disabled: i === arr.length - 1 }),
-        btn(hidden ? 'Tampilkan' : 'Sembunyikan', hidden ? 'eyeoff' : 'eye', () => itemAction(key, id, 'hide')),
-        btn('Duplikat', 'copy', () => itemAction(key, id, 'copy')),
-        btn('Hapus', 'trash', () => itemAction(key, id, 'delete'), { cls: 'danger' })));
-      // clicking the card itself (outside links/buttons/editable text) opens the editor
+      const actions = [
+        { label: 'Edit', icon: 'pen', fn: () => itemAction(key, id, 'edit') },
+        { label: 'Geser ke atas / kiri', icon: 'up', fn: () => itemAction(key, id, 'up'), disabled: i === 0 },
+        { label: 'Geser ke bawah / kanan', icon: 'down', fn: () => itemAction(key, id, 'down'), disabled: i === arr.length - 1 },
+        { label: hidden ? 'Tampilkan' : 'Sembunyikan', icon: hidden ? 'eyeoff' : 'eye', fn: () => itemAction(key, id, 'hide') },
+        { label: 'Duplikat', icon: 'copy', fn: () => itemAction(key, id, 'copy') },
+        '-',
+        { label: 'Hapus', icon: 'trash', fn: () => itemAction(key, id, 'delete'), danger: true },
+      ];
+      const title = spec.summary(arr[i]).title || spec.noun;
+      el.append(compact
+        ? h('div', { class: 'ie-bar ie-bar-compact pa' }, compactButton('Edit ' + spec.noun, () => actionSheet(title, actions)))
+        : h('div', { class: 'ie-bar pa' }, actions.filter((x) => x !== '-').map((x) => btn(x.label, x.icon, x.fn, { disabled: x.disabled, cls: x.danger ? 'danger' : null }))));
+      // double-click / double-tap on the card itself opens the editor
       el.addEventListener('dblclick', (e) => {
         if (e.target.closest('[data-ed], a, button, .ie-bar')) return;
         itemAction(key, id, 'edit');
@@ -279,11 +311,14 @@
     // footer
     const footer = document.querySelector('#footer .container');
     if (footer && !footer.querySelector('.ie-sec-bar')) {
-      footer.before(h('div', { class: 'ie-sec-bar ie-footer-bar pa' },
-        h('span', { class: 'ie-sec-name' }, 'Footer'),
-        btn('Teks footer', 'pen', () => editForm('footer'), { text: true }),
-        btn('Sosial', 'globe', () => manage('socials'), { text: true }),
-        btn('SEO & tampilan', 'settings', () => editForms('Pengaturan situs', ['seo', 'display']), { text: true })));
+      const fActions = [
+        { label: 'Teks footer', icon: 'pen', fn: () => editForm('footer') },
+        { label: 'Sosial', icon: 'globe', fn: () => manage('socials') },
+        { label: 'SEO & tampilan', icon: 'settings', fn: () => editForms('Pengaturan situs', ['seo', 'display']) },
+      ];
+      footer.before(compact
+        ? h('div', { class: 'ie-sec-bar ie-sec-compact ie-footer-bar pa' }, h('span', { class: 'ie-sec-name' }, 'Footer'), compactButton('Edit footer', () => actionSheet('Footer', fActions)))
+        : h('div', { class: 'ie-sec-bar ie-footer-bar pa' }, h('span', { class: 'ie-sec-name' }, 'Footer'), fActions.map((x) => btn(x.label, x.icon, x.fn, { text: true }))));
     }
 
     // in-place text
@@ -340,7 +375,7 @@
   }, { text: true, cls: 'primary' });
   const toolbar = h('div', { class: 'ie-toolbar pa', role: 'toolbar', 'aria-label': 'Mode edit' },
     state, langHint,
-    btn('Pengaturan situs', 'settings', () => editForms('Pengaturan situs', ['seo', 'display', 'footer']), { text: true }),
+    btn('Pengaturan', 'settings', () => editForms('Pengaturan situs', ['seo', 'display', 'footer']), { text: true }),
     h('a', { href: 'admin/', title: 'Panel admin' }, icon('list', 14), h('span', { class: 'lbl' }, 'Panel admin')),
     discardBtn, publishBtn,
     btn('Selesai', 'x', async () => {
